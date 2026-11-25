@@ -1,15 +1,15 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { resolve } from "path";
+import { resolve } from "node:path";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
 
   resolve: {
     alias: {
-      "@": resolve(__dirname, "./src"),
-      "@admin": resolve(__dirname, "./admin"),
+      "@": resolve(import.meta.dirname, "./src"),
+      "@admin": resolve(import.meta.dirname, "./src/admin"),
     },
   },
 
@@ -22,7 +22,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        main: resolve(__dirname, "index.html"),
+        main: resolve(import.meta.dirname, "index.html"),
       },
     },
   },

@@ -1,0 +1,53 @@
+]633;E;for f in src/context/AuthContext.jsx src/routes/AppRoutes.jsx src/routes/AdminRoute.jsx src/routes/ProtectedRoute.jsx src/admin/layout/AdminLayout.jsx src/admin/hooks/seAdmin.js\x3b do   echo -e "\\n\\n========== $f ==========\\n"\x3b   cat "$f"\x3b done > audit-core.txt;d45475a6-c3fd-4e55-97de-916a35c97306]633;C
+
+========== src/context/AuthContext.jsx ==========
+
+
+
+========== src/routes/AppRoutes.jsx ==========
+
+
+
+========== src/routes/AdminRoute.jsx ==========
+
+
+
+========== src/routes/ProtectedRoute.jsx ==========
+
+
+
+========== src/admin/layout/AdminLayout.jsx ==========
+
+import { useState } from "react";
+import { Outlet } from "react-router-dom";
+import AdminSidebar from "./AdminSidebar";
+import AdminHeader from "./AdminHeader";
+
+function AdminLayout() {
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  const openSidebar = () => setIsSidebarOpen(true);
+  const closeSidebar = () => setIsSidebarOpen(false);
+
+  return (
+    <div className="min-h-screen bg-[#11101C] text-white">
+      <div className="flex min-h-screen">
+        <AdminSidebar isOpen={isSidebarOpen} onClose={closeSidebar} />
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <AdminHeader onMenuClick={openSidebar} />
+
+          <main className="flex-1 p-4 sm:p-6 lg:p-8">
+            <Outlet />
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default AdminLayout;
+
+
+========== src/admin/hooks/seAdmin.js ==========
+

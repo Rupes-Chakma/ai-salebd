@@ -1,0 +1,1736 @@
+]633;E;for f in src/admin/layout/AdminHeader.jsx src/admin/layout/AdminSidebar.jsx src/pages/Login.jsx src/pages/Register.jsx src/pages/Account.jsx src/pages/MyOrders.jsx\x3b do   echo -e "\\n\\n========== $f ==========\\n"\x3b   cat "$f"\x3b done > audit-auth-pages.txt;d45475a6-c3fd-4e55-97de-916a35c97306]633;C
+
+========== src/admin/layout/AdminHeader.jsx ==========
+
+import { Bell, Menu, Search, UserCircle } from "lucide-react";
+
+function AdminHeader({ onMenuClick }) {
+  return (
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/10 bg-[#171326]/95 px-4 backdrop-blur sm:px-6">
+      {/* Left */}
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onMenuClick}
+          className="rounded-lg p-2 text-[#AAA3C1] transition hover:bg-white/10 lg:hidden"
+          aria-label="Open menu"
+          aria-expanded="false"
+        >
+          <Menu size={22} />
+        </button>
+
+        <div className="hidden items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 sm:flex">
+          <Search size={17} className="text-[#AAA3C1]" />
+          <input
+            type="search"
+            placeholder="Search anything..."
+            className="w-48 bg-transparent text-sm text-white outline-none placeholder:text-[#AAA3C1]"
+          />
+        </div>
+
+        <h1 className="text-sm font-semibold sm:hidden">AI-SaleBD Admin</h1>
+      </div>
+
+      {/* Right */}
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          aria-label="Notifications"
+          className="relative rounded-xl p-2 text-[#AAA3C1] transition hover:bg-white/10 hover:text-white"
+        >
+          <Bell size={20} />
+          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-purple-500" />
+        </button>
+
+        <div className="flex items-center gap-2 border-l border-white/10 pl-3">
+          <UserCircle size={30} className="text-[#B99AFF]" />
+          <div className="hidden sm:block">
+            <p className="text-sm font-semibold">Administrator</p>
+            <p className="text-xs text-[#AAA3C1]">Admin</p>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export default AdminHeader;
+
+
+========== src/admin/layout/AdminSidebar.jsx ==========
+
+import { NavLink } from "react-router-dom";
+import {
+  LayoutDashboard,
+  Package,
+  Tags,
+  ShoppingCart,
+  CreditCard,
+  Truck,
+  Users,
+  TicketPercent,
+  Image,
+  Settings,
+  Store,
+  X,
+} from "lucide-react";
+
+const menuItems = [
+  { name: "Dashboard", path: "/admin", icon: LayoutDashboard },
+  { name: "Products", path: "/admin/products", icon: Package },
+  { name: "Categories", path: "/admin/categories", icon: Tags },
+  { name: "Orders", path: "/admin/orders", icon: ShoppingCart },
+  { name: "Payments", path: "/admin/payments", icon: CreditCard },
+  { name: "Deliveries", path: "/admin/deliveries", icon: Truck },
+  { name: "Customers", path: "/admin/customers", icon: Users },
+  { name: "Coupons", path: "/admin/coupons", icon: TicketPercent },
+  { name: "Banners", path: "/admin/banners", icon: Image },
+  { name: "Settings", path: "/admin/settings", icon: Settings },
+];
+
+function AdminSidebar({ isOpen = false, onClose = () => {} }) {
+  const sidebarContent = (
+    <>
+      {/* Logo */}
+      <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
+        <div>
+          <h2 className="text-xl font-extrabold tracking-wide">
+            AI-Sale<span className="text-purple-400">BD</span>
+          </h2>
+          <p className="text-xs text-[#AAA3C1]">Admin Panel</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-lg p-2 text-[#AAA3C1] hover:bg-white/10 lg:hidden"
+          aria-label="Close menu"
+        >
+          <X size={20} />
+        </button>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 space-y-1 overflow-y-auto p-4">
+        {menuItems.map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.path === "/admin"}
+              onClick={onClose}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
+                  isActive
+                    ? "bg-purple-600 text-white shadow-lg shadow-purple-900/20"
+                    : "text-[#AAA3C1] hover:bg-white/5 hover:text-white"
+                }`
+              }
+            >
+              <Icon size={19} />
+              <span>{item.name}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
+
+      {/* Visit Store */}
+      <div className="border-t border-white/10 p-4">
+        <NavLink
+          to="/"
+          onClick={onClose}
+          className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-[#AAA3C1] transition hover:bg-white/5 hover:text-white"
+        >
+          <Store size={19} />
+          Visit Store
+        </NavLink>
+      </div>
+    </>
+  );
+
+  return (
+    <>
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-white/10 bg-[#171326] lg:flex">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Overlay */}
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 lg:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Mobile Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-[60] flex w-72 max-w-[85vw] flex-col border-r border-white/10 bg-[#171326] shadow-2xl transition-transform duration-300 lg:hidden ${
+          isOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+        aria-label="Admin navigation"
+      >
+        {sidebarContent}
+      </aside>
+    </>
+  );
+}
+
+export default AdminSidebar;
+
+
+========== src/pages/Login.jsx ==========
+
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  Mail,
+  LockKeyhole,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  ShieldCheck,
+  Zap,
+} from "lucide-react";
+import toast from "react-hot-toast";
+
+const Login = () => {
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const [formData, setFormData] = useState({
+    email: "",
+    password: "",
+  });
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    const email = formData.email.trim().toLowerCase();
+
+    if (!email || !formData.password) {
+      toast.error("Please enter your email and password.");
+      return;
+    }
+
+    setLoading(true);
+
+    // Authentication will be connected with Supabase later.
+    setTimeout(() => {
+      setLoading(false);
+
+      toast("Login will be available after backend integration.", {
+        icon: "🔐",
+      });
+    }, 700);
+  };
+
+  return (
+    <section className="relative flex min-h-[75vh] items-center justify-center overflow-hidden px-3 py-8 sm:px-4 sm:py-12">
+      {/* Background Effects */}
+      <div className="pointer-events-none absolute -left-20 top-10 h-64 w-64 rounded-full bg-[#8B5CF6]/10 blur-[100px]" />
+      <div className="pointer-events-none absolute -right-20 bottom-0 h-64 w-64 rounded-full bg-[#38BDF8]/10 blur-[100px]" />
+
+      <div className="relative z-10 w-full max-w-md">
+        {/* Login Card */}
+        <div className="rounded-2xl border border-white/10 bg-[#211B3B]/95 p-5 shadow-2xl backdrop-blur-xl sm:rounded-3xl sm:p-8">
+          {/* Logo & Heading */}
+          <div className="mb-7 text-center sm:mb-8">
+            <Link
+              to="/"
+              aria-label="AI-SaleBD Home"
+              className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#8B5CF6] to-[#2563EB] shadow-lg shadow-purple-500/20 transition hover:scale-105 sm:h-16 sm:w-16"
+            >
+              <Zap size={31} className="fill-white text-white sm:size-[34px]" />
+            </Link>
+
+            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              Welcome Back!
+            </h1>
+
+            <p className="mx-auto mt-2 max-w-[280px] text-xs leading-6 text-[#AAA3C1] sm:max-w-none sm:text-sm">
+              Login to continue your AI-SaleBD experience.
+            </p>
+          </div>
+
+          {/* Login Form */}
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Email */}
+            <div>
+              <label
+                htmlFor="login-email"
+                className="mb-2 block text-xs font-semibold text-white sm:text-sm"
+              >
+                Email Address
+              </label>
+
+              <div className="flex min-h-12 items-center gap-3 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/10 sm:px-4">
+                <Mail size={18} className="shrink-0 text-[#AAA3C1]" />
+
+                <input
+                  id="login-email"
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  placeholder="Enter your email"
+                  autoComplete="email"
+                  required
+                  className="h-12 min-w-0 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#77718D]"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <div>
+              <label
+                htmlFor="login-password"
+                className="mb-2 block text-xs font-semibold text-white sm:text-sm"
+              >
+                Password
+              </label>
+
+              <div className="flex min-h-12 items-center gap-2 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/10 sm:gap-3 sm:px-4">
+                <LockKeyhole size={18} className="shrink-0 text-[#AAA3C1]" />
+
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                  minLength={6}
+                  required
+                  className="h-12 min-w-0 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#77718D]"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#AAA3C1] transition hover:bg-white/5 hover:text-white active:bg-white/10"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                </button>
+              </div>
+            </div>
+
+            {/* Remember Me & Forgot Password */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-xs text-[#AAA3C1] sm:text-sm">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 cursor-pointer accent-[#8B5CF6]"
+                />
+                Remember Me
+              </label>
+
+              <Link
+                to="/forgot-password"
+                className="flex min-h-10 items-center text-xs font-semibold text-[#B99AFF] transition hover:text-white sm:text-sm"
+              >
+                Forgot Password?
+              </Link>
+            </div>
+
+            {/* Login Button */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#2563EB] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-500/10 transition hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading ? (
+                <>
+                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  Please wait...
+                </>
+              ) : (
+                <>
+                  Login to Account
+                  <ArrowRight size={18} />
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Register Link */}
+          <div className="mt-6 border-t border-white/10 pt-5 text-center sm:mt-7 sm:pt-6">
+            <p className="text-xs leading-6 text-[#AAA3C1] sm:text-sm">
+              Don't have an account?{" "}
+              <Link
+                to="/register"
+                className="font-bold text-[#B99AFF] transition hover:text-white"
+              >
+                Create Account
+              </Link>
+            </p>
+          </div>
+
+          {/* Security Notice */}
+          <div className="mt-5 flex items-center justify-center gap-2 text-center text-[10px] text-[#77718D] sm:mt-6 sm:text-xs">
+            <ShieldCheck size={15} className="shrink-0 text-green-400" />
+            Secure account access with AI-SaleBD
+          </div>
+        </div>
+
+        <p className="mt-5 text-center text-[10px] text-[#77718D] sm:text-xs">
+          Your Digital World, One Marketplace.
+        </p>
+      </div>
+    </section>
+  );
+};
+
+export default Login;
+
+
+========== src/pages/Register.jsx ==========
+
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  UserRound,
+  Mail,
+  LockKeyhole,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  ShieldCheck,
+  Zap,
+  Check,
+  X,
+} from "lucide-react";
+import toast from "react-hot-toast";
+
+const Register = () => {
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const [formData, setFormData] = useState({
+    fullName: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+  });
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const passwordChecks = [
+    {
+      label: "At least 6 characters",
+      valid: formData.password.length >= 6,
+    },
+    {
+      label: "At least one uppercase letter",
+      valid: /[A-Z]/.test(formData.password),
+    },
+    {
+      label: "At least one number",
+      valid: /[0-9]/.test(formData.password),
+    },
+  ];
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    const fullName = formData.fullName.trim();
+    const email = formData.email.trim().toLowerCase();
+
+    if (fullName.length < 2) {
+      toast.error("Please enter your full name.");
+      return;
+    }
+
+    if (!email) {
+      toast.error("Please enter your email address.");
+      return;
+    }
+
+    if (formData.password.length < 6) {
+      toast.error("Password must be at least 6 characters.");
+      return;
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      toast.error("Passwords do not match!");
+      return;
+    }
+
+    setLoading(true);
+
+    // Supabase registration will be connected later.
+    setTimeout(() => {
+      setLoading(false);
+
+      toast("Registration will be available after backend integration.", {
+        icon: "🔐",
+      });
+    }, 700);
+  };
+
+  const PasswordInput = ({
+    id,
+    name,
+    label,
+    placeholder,
+    show,
+    toggle,
+    value,
+  }) => (
+    <div>
+      <label
+        htmlFor={id}
+        className="mb-2 block text-xs font-semibold text-white sm:text-sm"
+      >
+        {label}
+      </label>
+
+      <div className="flex min-h-12 items-center gap-2 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/10 sm:gap-3 sm:px-4">
+        <LockKeyhole size={18} className="shrink-0 text-[#AAA3C1]" />
+
+        <input
+          id={id}
+          type={show ? "text" : "password"}
+          name={name}
+          value={value}
+          onChange={handleChange}
+          placeholder={placeholder}
+          autoComplete="new-password"
+          required
+          minLength={6}
+          className="h-12 min-w-0 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#77718D]"
+        />
+
+        <button
+          type="button"
+          onClick={toggle}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#AAA3C1] transition hover:bg-white/5 hover:text-white active:bg-white/10"
+          aria-label={show ? "Hide password" : "Show password"}
+        >
+          {show ? <EyeOff size={19} /> : <Eye size={19} />}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <section className="relative flex min-h-[75vh] items-center justify-center overflow-hidden px-3 py-8 sm:px-4 sm:py-12">
+      {/* Background Effects */}
+      <div className="pointer-events-none absolute -left-20 top-10 h-64 w-64 rounded-full bg-[#8B5CF6]/10 blur-[100px]" />
+      <div className="pointer-events-none absolute -right-20 bottom-0 h-64 w-64 rounded-full bg-[#38BDF8]/10 blur-[100px]" />
+
+      <div className="relative z-10 w-full max-w-md">
+        <div className="rounded-2xl border border-white/10 bg-[#211B3B]/95 p-5 shadow-2xl backdrop-blur-xl sm:rounded-3xl sm:p-8">
+          {/* Header */}
+          <div className="mb-7 text-center">
+            <Link
+              to="/"
+              aria-label="AI-SaleBD Home"
+              className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#8B5CF6] to-[#2563EB] shadow-lg shadow-purple-500/20 transition hover:scale-105 sm:h-16 sm:w-16"
+            >
+              <Zap size={31} className="fill-white text-white sm:size-[34px]" />
+            </Link>
+
+            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              Create Account
+            </h1>
+
+            <p className="mx-auto mt-2 max-w-[280px] text-xs leading-6 text-[#AAA3C1] sm:max-w-none sm:text-sm">
+              Join AI-SaleBD and explore your digital world.
+            </p>
+          </div>
+
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Full Name */}
+            <div>
+              <label
+                htmlFor="register-name"
+                className="mb-2 block text-xs font-semibold text-white sm:text-sm"
+              >
+                Full Name
+              </label>
+
+              <div className="flex min-h-12 items-center gap-3 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/10 sm:px-4">
+                <UserRound size={18} className="shrink-0 text-[#AAA3C1]" />
+
+                <input
+                  id="register-name"
+                  type="text"
+                  name="fullName"
+                  value={formData.fullName}
+                  onChange={handleChange}
+                  placeholder="Enter your full name"
+                  autoComplete="name"
+                  minLength={2}
+                  maxLength={100}
+                  required
+                  className="h-12 min-w-0 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#77718D]"
+                />
+              </div>
+            </div>
+
+            {/* Email */}
+            <div>
+              <label
+                htmlFor="register-email"
+                className="mb-2 block text-xs font-semibold text-white sm:text-sm"
+              >
+                Email Address
+              </label>
+
+              <div className="flex min-h-12 items-center gap-3 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/10 sm:px-4">
+                <Mail size={18} className="shrink-0 text-[#AAA3C1]" />
+
+                <input
+                  id="register-email"
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  placeholder="Enter your email"
+                  autoComplete="email"
+                  maxLength={120}
+                  required
+                  className="h-12 min-w-0 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#77718D]"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <PasswordInput
+              id="register-password"
+              name="password"
+              label="Password"
+              placeholder="Create a password"
+              show={showPassword}
+              toggle={() => setShowPassword((prev) => !prev)}
+              value={formData.password}
+            />
+
+            {/* Password Strength */}
+            {formData.password.length > 0 && (
+              <div className="rounded-xl border border-white/5 bg-[#11101C] p-3.5">
+                <p className="mb-3 text-xs font-semibold text-[#AAA3C1]">
+                  Password Requirements
+                </p>
+
+                <div className="space-y-2.5">
+                  {passwordChecks.map((check) => (
+                    <div
+                      key={check.label}
+                      className="flex items-center gap-2.5 text-xs"
+                    >
+                      {check.valid ? (
+                        <Check size={15} className="shrink-0 text-green-400" />
+                      ) : (
+                        <X size={15} className="shrink-0 text-[#77718D]" />
+                      )}
+
+                      <span
+                        className={
+                          check.valid ? "text-green-400" : "text-[#AAA3C1]"
+                        }
+                      >
+                        {check.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Confirm Password */}
+            <PasswordInput
+              id="register-confirm-password"
+              name="confirmPassword"
+              label="Confirm Password"
+              placeholder="Confirm your password"
+              show={showConfirmPassword}
+              toggle={() => setShowConfirmPassword((prev) => !prev)}
+              value={formData.confirmPassword}
+            />
+
+            {/* Password Match */}
+            {formData.confirmPassword.length > 0 && (
+              <div
+                className={`flex items-center gap-2 text-xs font-medium ${
+                  formData.password === formData.confirmPassword
+                    ? "text-green-400"
+                    : "text-red-400"
+                }`}
+                aria-live="polite"
+              >
+                {formData.password === formData.confirmPassword ? (
+                  <>
+                    <Check size={15} />
+                    Passwords match
+                  </>
+                ) : (
+                  <>
+                    <X size={15} />
+                    Passwords do not match
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Submit */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#2563EB] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-500/10 transition hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading ? (
+                <>
+                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  Please wait...
+                </>
+              ) : (
+                <>
+                  Create Account
+                  <ArrowRight size={18} />
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Login Link */}
+          <div className="mt-6 border-t border-white/10 pt-5 text-center sm:mt-7 sm:pt-6">
+            <p className="text-xs leading-6 text-[#AAA3C1] sm:text-sm">
+              Already have an account?{" "}
+              <Link
+                to="/login"
+                className="font-bold text-[#B99AFF] transition hover:text-white"
+              >
+                Login
+              </Link>
+            </p>
+          </div>
+
+          {/* Security */}
+          <div className="mt-5 flex items-center justify-center gap-2 text-center text-[10px] text-[#77718D] sm:mt-6 sm:text-xs">
+            <ShieldCheck size={15} className="shrink-0 text-green-400" />
+            Secure account experience with AI-SaleBD
+          </div>
+        </div>
+
+        <p className="mt-5 text-center text-[10px] text-[#77718D] sm:text-xs">
+          Your Digital World, One Marketplace.
+        </p>
+      </div>
+    </section>
+  );
+};
+
+export default Register;
+
+
+========== src/pages/Account.jsx ==========
+
+import { Link } from "react-router-dom";
+import {
+  UserRound,
+  Package,
+  ShoppingBag,
+  MapPin,
+  LockKeyhole,
+  LogIn,
+  UserPlus,
+  ChevronRight,
+  ShieldCheck,
+  Headphones,
+} from "lucide-react";
+
+const Account = () => {
+  const menuItems = [
+    {
+      label: "My Orders",
+      description: "View your order history and status",
+      path: "/my-orders",
+      icon: Package,
+    },
+    {
+      label: "Shop Products",
+      description: "Explore digital products",
+      path: "/shop",
+      icon: ShoppingBag,
+    },
+    {
+      label: "My Addresses",
+      description: "Manage your delivery addresses",
+      path: "/addresses",
+      icon: MapPin,
+    },
+    {
+      label: "Forgot Password",
+      description: "Reset your account password",
+      path: "/forgot-password",
+      icon: LockKeyhole,
+    },
+  ];
+
+  return (
+    <section className="relative min-h-[75vh] overflow-hidden px-4 py-10 sm:py-12">
+      {/* Background Effects */}
+      <div className="pointer-events-none absolute left-0 top-10 h-64 w-64 rounded-full bg-[#8B5CF6]/10 blur-[100px]" />
+      <div className="pointer-events-none absolute bottom-0 right-0 h-64 w-64 rounded-full bg-[#38BDF8]/10 blur-[100px]" />
+
+      <div className="relative z-10 mx-auto max-w-3xl">
+        {/* Page Heading */}
+        <div className="mb-8 text-center sm:text-left">
+          <h1 className="text-3xl font-extrabold text-white sm:text-4xl">
+            My <span className="gradient-text">Account</span>
+          </h1>
+
+          <p className="mt-3 text-sm text-[#AAA3C1] sm:text-base">
+            Manage your AI-SaleBD account and digital purchases.
+          </p>
+        </div>
+
+        {/* Guest Profile Card */}
+        <div className="mb-6 rounded-3xl border border-white/10 bg-[#211B3B]/95 p-5 shadow-xl sm:p-7">
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#8B5CF6] to-[#2563EB] shadow-lg shadow-purple-500/20 sm:h-20 sm:w-20">
+              <UserRound size={34} className="text-white sm:h-10 sm:w-10" />
+            </div>
+
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-white sm:text-xl">
+                Welcome to AI-SaleBD
+              </h2>
+
+              <p className="mt-1 text-sm text-[#AAA3C1]">
+                You are browsing as a guest.
+              </p>
+
+              <span className="mt-2 inline-flex rounded-full border border-[#38BDF8]/20 bg-[#38BDF8]/10 px-3 py-1 text-xs font-medium text-[#38BDF8]">
+                Guest Account
+              </span>
+            </div>
+          </div>
+
+          {/* Authentication Buttons */}
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <Link
+              to="/login"
+              className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#2563EB] px-3 py-3.5 text-sm font-bold text-white transition hover:opacity-90"
+            >
+              <LogIn size={17} />
+              Login
+            </Link>
+
+            <Link
+              to="/register"
+              className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-3.5 text-sm font-semibold text-white transition hover:border-[#8B5CF6]/50 hover:bg-white/10"
+            >
+              <UserPlus size={17} />
+              Create Account
+            </Link>
+          </div>
+        </div>
+
+        {/* Account Menu */}
+        <div className="mb-6">
+          <h3 className="mb-4 text-lg font-bold text-white">
+            Account Overview
+          </h3>
+
+          <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#211B3B]/95">
+            {menuItems.map((item, index) => {
+              const Icon = item.icon;
+
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`group flex items-center gap-4 p-4 transition hover:bg-white/5 sm:p-5 ${
+                    index !== menuItems.length - 1
+                      ? "border-b border-white/10"
+                      : ""
+                  }`}
+                >
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#8B5CF6]/15 text-[#B99AFF] transition group-hover:bg-[#8B5CF6]/25">
+                    <Icon size={22} />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-sm font-semibold text-white">
+                      {item.label}
+                    </h4>
+
+                    <p className="mt-1 text-xs text-[#AAA3C1]">
+                      {item.description}
+                    </p>
+                  </div>
+
+                  <ChevronRight
+                    size={19}
+                    className="shrink-0 text-[#77718D] transition group-hover:translate-x-1 group-hover:text-white"
+                  />
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Support Card */}
+        <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#211B3B]/80 p-5 sm:flex-row">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#38BDF8]/10 text-[#38BDF8]">
+              <Headphones size={23} />
+            </div>
+
+            <div>
+              <h4 className="font-semibold text-white">Need Help?</h4>
+
+              <p className="mt-1 text-xs text-[#AAA3C1]">
+                Contact our customer support team.
+              </p>
+            </div>
+          </div>
+
+          <a
+            href="https://wa.me/8801648582639"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366]/10 px-5 py-3 text-sm font-semibold text-[#25D366] transition hover:bg-[#25D366]/20 sm:w-auto"
+          >
+            <Headphones size={17} />
+            Contact Support
+          </a>
+        </div>
+
+        {/* Security Notice */}
+        <div className="mt-6 flex items-start justify-center gap-2 text-center text-xs leading-5 text-[#77718D]">
+          <ShieldCheck size={16} className="mt-0.5 shrink-0 text-green-400" />
+
+          <p>
+            Secure account authentication will be activated after backend
+            integration.
+          </p>
+        </div>
+
+        {/* Footer Text */}
+        <p className="mt-5 text-center text-xs text-[#77718D]">
+          Your Digital World, One Marketplace.
+        </p>
+      </div>
+    </section>
+  );
+};
+
+export default Account;
+
+
+========== src/pages/MyOrders.jsx ==========
+
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  Package,
+  ShoppingBag,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Search,
+  ChevronDown,
+  ChevronUp,
+  CalendarDays,
+  CreditCard,
+  Hash,
+  RefreshCw,
+  Trash2,
+  Ban,
+  X,
+  Sparkles,
+  ArrowRight,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import { useTheme } from "../context/ThemeContext";
+
+const ORDER_KEY = "nexora-orders";
+
+const formatPrice = (amount) =>
+  `৳${Number(amount || 0).toLocaleString("en-BD")}`;
+
+const formatDate = (date) => {
+  if (!date) return "Not available";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) return "Not available";
+
+  return parsedDate.toLocaleString("en-BD", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+};
+
+function getStatusStyle(status) {
+  switch (status) {
+    case "Completed":
+      return {
+        color: "text-green-500",
+        bg: "bg-green-500/10",
+        border: "border-green-500/20",
+        icon: CheckCircle2,
+      };
+
+    case "Cancelled":
+      return {
+        color: "text-red-500",
+        bg: "bg-red-500/10",
+        border: "border-red-500/20",
+        icon: XCircle,
+      };
+
+    case "Processing":
+      return {
+        color: "text-blue-500",
+        bg: "bg-blue-500/10",
+        border: "border-blue-500/20",
+        icon: Package,
+      };
+
+    default:
+      return {
+        color: "text-amber-500",
+        bg: "bg-amber-500/10",
+        border: "border-amber-500/20",
+        icon: Clock,
+      };
+  }
+}
+
+function getOrdersFromStorage() {
+  try {
+    const savedOrders = JSON.parse(localStorage.getItem(ORDER_KEY) || "[]");
+
+    if (!Array.isArray(savedOrders)) return [];
+
+    return [...savedOrders].sort(
+      (a, b) =>
+        new Date(b.createdAt || 0).getTime() -
+        new Date(a.createdAt || 0).getTime(),
+    );
+  } catch {
+    return [];
+  }
+}
+
+function MyOrders() {
+  const { isDark } = useTheme();
+
+  const [orders, setOrders] = useState(getOrdersFromStorage);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [expandedOrders, setExpandedOrders] = useState([]);
+  const [confirmAction, setConfirmAction] = useState(null);
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  const cardClass = isDark
+    ? "border-white/10 bg-[#141A15]"
+    : "border-gray-200 bg-white shadow-sm";
+
+  const textClass = isDark ? "text-white" : "text-gray-900";
+  const mutedClass = isDark ? "text-[#A3ADA4]" : "text-gray-500";
+
+  const inputClass = isDark
+    ? "border-white/10 bg-[#141A15] text-white placeholder:text-gray-500"
+    : "border-gray-200 bg-white text-gray-900 placeholder:text-gray-400";
+
+  const saveOrders = (updatedOrders) => {
+    try {
+      localStorage.setItem(ORDER_KEY, JSON.stringify(updatedOrders));
+      setOrders(updatedOrders);
+      return true;
+    } catch (error) {
+      console.error("Order update error:", error);
+      toast.error("Could not update order. Please try again.");
+      return false;
+    }
+  };
+
+  // Cancel Order
+  const handleCancelOrder = (orderId) => {
+    const targetOrder = orders.find((order) => order.orderId === orderId);
+
+    if (!targetOrder) {
+      toast.error("Order not found.");
+      setConfirmAction(null);
+      return;
+    }
+
+    if (targetOrder.status !== "Pending Verification") {
+      toast.error("This order can no longer be cancelled.");
+      setConfirmAction(null);
+      return;
+    }
+
+    setIsUpdating(true);
+
+    const updatedOrders = orders.map((order) =>
+      order.orderId === orderId
+        ? {
+            ...order,
+            status: "Cancelled",
+            deliveryStatus: "Cancelled",
+            cancelledAt: new Date().toISOString(),
+          }
+        : order,
+    );
+
+    if (saveOrders(updatedOrders)) {
+      toast.success("Order cancelled successfully.");
+    }
+
+    setConfirmAction(null);
+    setIsUpdating(false);
+  };
+
+  // Delete Cancelled Order
+  const handleDeleteOrder = (orderId) => {
+    const targetOrder = orders.find((order) => order.orderId === orderId);
+
+    if (!targetOrder) {
+      toast.error("Order not found.");
+      setConfirmAction(null);
+      return;
+    }
+
+    if (targetOrder.status !== "Cancelled") {
+      toast.error("Only cancelled orders can be deleted.");
+      setConfirmAction(null);
+      return;
+    }
+
+    setIsUpdating(true);
+
+    const updatedOrders = orders.filter((order) => order.orderId !== orderId);
+
+    if (saveOrders(updatedOrders)) {
+      setExpandedOrders((current) => current.filter((id) => id !== orderId));
+
+      toast.success("Order deleted from your history.");
+    }
+
+    setConfirmAction(null);
+    setIsUpdating(false);
+  };
+
+  // Confirmation Action
+  const handleConfirmAction = () => {
+    if (!confirmAction || isUpdating) return;
+
+    if (confirmAction.type === "cancel") {
+      handleCancelOrder(confirmAction.orderId);
+    } else if (confirmAction.type === "delete") {
+      handleDeleteOrder(confirmAction.orderId);
+    }
+  };
+
+  // Search Orders
+  const filteredOrders = orders.filter((order) => {
+    const query = searchTerm.toLowerCase().trim();
+
+    if (!query) return true;
+
+    return (
+      String(order.orderId || "")
+        .toLowerCase()
+        .includes(query) ||
+      String(order.status || "")
+        .toLowerCase()
+        .includes(query) ||
+      String(order.paymentMethod || "")
+        .toLowerCase()
+        .includes(query) ||
+      String(order.paymentStatus || "")
+        .toLowerCase()
+        .includes(query) ||
+      (order.items || []).some((item) =>
+        `${item.name || ""} ${item.variantName || ""}`
+          .toLowerCase()
+          .includes(query),
+      )
+    );
+  });
+
+  // Expand / Collapse Order
+  const toggleOrder = (orderId) => {
+    setExpandedOrders((current) =>
+      current.includes(orderId)
+        ? current.filter((id) => id !== orderId)
+        : [...current, orderId],
+    );
+  };
+
+  const totalSpent = orders.reduce(
+    (total, order) => total + Number(order.total || 0),
+    0,
+  );
+
+  const completedOrders = orders.filter(
+    (order) => order.status === "Completed",
+  ).length;
+
+  // Empty Orders
+  if (orders.length === 0) {
+    return (
+      <section className="container-custom flex min-h-[70vh] flex-col items-center justify-center py-12 text-center">
+        <div
+          className={`relative w-full max-w-md overflow-hidden rounded-3xl border px-6 py-12 shadow-xl ${
+            isDark ? "border-white/10 bg-[#141A15]" : "border-gray-200 bg-white"
+          }`}
+        >
+          <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-green-500/10 blur-3xl" />
+
+          <div className="relative">
+            <div
+              className={`mx-auto flex h-24 w-24 items-center justify-center rounded-3xl border ${
+                isDark
+                  ? "border-green-500/20 bg-green-500/10"
+                  : "border-green-200 bg-green-50"
+              }`}
+            >
+              <Package size={42} className="text-green-500" />
+            </div>
+
+            <span className="mt-6 inline-flex items-center gap-1.5 rounded-full border border-green-500/20 bg-green-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-green-500">
+              <Sparkles size={12} />
+              AI-SaleBD
+            </span>
+
+            <h1
+              className={`mt-5 text-2xl font-extrabold sm:text-3xl ${textClass}`}
+            >
+              No Orders Yet
+            </h1>
+
+            <p className={`mt-3 text-sm leading-7 ${mutedClass}`}>
+              You haven't placed any orders yet. Explore our digital products
+              and place your first order.
+            </p>
+
+            <Link
+              to="/shop"
+              className="mt-7 inline-flex items-center gap-2 rounded-xl bg-green-600 px-6 py-3.5 font-bold text-white shadow-lg shadow-green-900/20 transition hover:-translate-y-0.5 hover:bg-green-700"
+            >
+              <ShoppingBag size={18} />
+              Explore Products
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="container-custom min-h-screen py-7 pb-28 sm:py-10">
+      {/* Confirmation Modal */}
+      {confirmAction && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div
+            className={`w-full max-w-md rounded-2xl border p-5 shadow-2xl sm:p-6 ${cardClass}`}
+          >
+            <div className="flex items-start justify-between">
+              <div
+                className={`flex h-12 w-12 items-center justify-center rounded-xl ${
+                  confirmAction.type === "cancel"
+                    ? "bg-red-500/10 text-red-500"
+                    : "bg-orange-500/10 text-orange-500"
+                }`}
+              >
+                {confirmAction.type === "cancel" ? (
+                  <Ban size={24} />
+                ) : (
+                  <Trash2 size={24} />
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                disabled={isUpdating}
+                className={`rounded-lg p-2 transition hover:bg-gray-500/10 disabled:opacity-50 ${mutedClass}`}
+                aria-label="Close confirmation"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <h2 className={`mt-5 text-xl font-bold ${textClass}`}>
+              {confirmAction.type === "cancel"
+                ? "Cancel This Order?"
+                : "Delete This Order?"}
+            </h2>
+
+            <p className={`mt-2 text-sm leading-6 ${mutedClass}`}>
+              {confirmAction.type === "cancel"
+                ? "Are you sure you want to cancel this order? This action will change the order status to Cancelled."
+                : "Are you sure you want to permanently delete this cancelled order from your order history? This cannot be undone."}
+            </p>
+
+            <p className="mt-3 break-all rounded-lg border border-green-500/10 bg-green-500/5 p-3 text-xs font-semibold text-green-500">
+              Order ID: {confirmAction.orderId}
+            </p>
+
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                disabled={isUpdating}
+                className={`flex-1 rounded-xl border px-4 py-3 text-sm font-semibold transition hover:bg-gray-500/5 disabled:opacity-50 ${
+                  isDark
+                    ? "border-white/10 text-white"
+                    : "border-gray-200 text-gray-700"
+                }`}
+              >
+                Go Back
+              </button>
+
+              <button
+                type="button"
+                onClick={handleConfirmAction}
+                disabled={isUpdating}
+                className={`flex-1 rounded-xl px-4 py-3 text-sm font-bold text-white transition disabled:opacity-50 ${
+                  confirmAction.type === "cancel"
+                    ? "bg-red-600 hover:bg-red-700"
+                    : "bg-orange-600 hover:bg-orange-700"
+                }`}
+              >
+                {isUpdating
+                  ? "Processing..."
+                  : confirmAction.type === "cancel"
+                    ? "Yes, Cancel"
+                    : "Yes, Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="mb-7">
+        <div className={`flex items-center gap-2 text-sm ${mutedClass}`}>
+          <Link to="/" className="transition hover:text-green-500">
+            Home
+          </Link>
+          <span>/</span>
+          <span className="font-medium text-green-500">My Orders</span>
+        </div>
+
+        <div className="mt-5 flex items-center gap-2">
+          <span className="rounded-lg border border-green-500/20 bg-green-500/10 p-2 text-green-500">
+            <Package size={20} />
+          </span>
+
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-green-500">
+            Order Management
+          </span>
+        </div>
+
+        <h1 className={`mt-3 text-2xl font-extrabold sm:text-3xl ${textClass}`}>
+          My Orders
+        </h1>
+
+        <p className={`mt-2 text-sm ${mutedClass}`}>
+          View your order history and manage your orders.
+        </p>
+      </div>
+
+      {/* Summary */}
+      <div className="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div
+          className={`rounded-2xl border p-4 transition hover:border-green-500/30 ${cardClass}`}
+        >
+          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-green-500/10 text-green-500">
+            <Package size={19} />
+          </div>
+
+          <p className={`text-xs ${mutedClass}`}>Total Orders</p>
+
+          <p className={`mt-1 text-2xl font-extrabold ${textClass}`}>
+            {orders.length}
+          </p>
+        </div>
+
+        <div
+          className={`rounded-2xl border p-4 transition hover:border-green-500/30 ${cardClass}`}
+        >
+          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-green-500/10 text-green-500">
+            <ShoppingBag size={19} />
+          </div>
+
+          <p className={`text-xs ${mutedClass}`}>Total Order Value</p>
+
+          <p className={`mt-1 text-xl font-extrabold sm:text-2xl ${textClass}`}>
+            {formatPrice(totalSpent)}
+          </p>
+        </div>
+
+        <div
+          className={`col-span-2 rounded-2xl border p-4 transition hover:border-green-500/30 sm:col-span-1 ${cardClass}`}
+        >
+          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-green-500/10 text-green-500">
+            <CheckCircle2 size={19} />
+          </div>
+
+          <p className={`text-xs ${mutedClass}`}>Completed Orders</p>
+
+          <p className={`mt-1 text-2xl font-extrabold ${textClass}`}>
+            {completedOrders}
+          </p>
+        </div>
+      </div>
+
+      {/* Search */}
+      <div className="mb-6">
+        <div className="relative">
+          <Search
+            size={19}
+            className={`absolute left-4 top-1/2 -translate-y-1/2 ${mutedClass}`}
+          />
+
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search by order ID, product or status..."
+            className={`w-full rounded-xl border py-3.5 pl-12 pr-12 text-sm outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-500/10 ${inputClass}`}
+          />
+
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm("")}
+              className={`absolute right-4 top-1/2 -translate-y-1/2 transition hover:text-green-500 ${mutedClass}`}
+              aria-label="Clear search"
+            >
+              <RefreshCw size={16} />
+            </button>
+          )}
+        </div>
+
+        <p className={`mt-2 text-xs ${mutedClass}`}>
+          Showing {filteredOrders.length} of {orders.length} orders
+        </p>
+      </div>
+
+      {/* Orders */}
+      {filteredOrders.length === 0 ? (
+        <div
+          className={`rounded-2xl border px-5 py-12 text-center ${cardClass}`}
+        >
+          <Search size={35} className="mx-auto mb-3 text-green-500" />
+
+          <h2 className={`font-bold ${textClass}`}>No matching orders</h2>
+
+          <p className={`mt-2 text-sm ${mutedClass}`}>
+            Try searching with another keyword.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {filteredOrders.map((order, index) => {
+            const status = getStatusStyle(order.status);
+            const StatusIcon = status.icon;
+            const isExpanded = expandedOrders.includes(order.orderId);
+
+            const canCancel = order.status === "Pending Verification";
+            const canDelete = order.status === "Cancelled";
+
+            return (
+              <article
+                key={order.orderId || index}
+                className={`overflow-hidden rounded-2xl border transition duration-300 hover:border-green-500/20 ${cardClass}`}
+              >
+                <div className="p-4 sm:p-5">
+                  {/* Order Header */}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className={`text-xs ${mutedClass}`}>Order ID</p>
+
+                      <p className="mt-1 break-all text-sm font-bold text-green-500 sm:text-base">
+                        {order.orderId || "Not available"}
+                      </p>
+
+                      <p
+                        className={`mt-2 flex items-center gap-1.5 text-xs ${mutedClass}`}
+                      >
+                        <CalendarDays size={14} />
+                        {formatDate(order.createdAt)}
+                      </p>
+                    </div>
+
+                    <div
+                      className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${status.color} ${status.bg} ${status.border}`}
+                    >
+                      <StatusIcon size={14} />
+                      {order.status || "Pending Verification"}
+                    </div>
+                  </div>
+
+                  <div
+                    className={`my-4 border-t ${
+                      isDark ? "border-white/10" : "border-gray-100"
+                    }`}
+                  />
+
+                  {/* Products */}
+                  <div className="space-y-3">
+                    {(order.items || []).map((item, itemIndex) => (
+                      <div
+                        key={`${order.orderId}-${item.cartId || itemIndex}`}
+                        className="flex items-center gap-3"
+                      >
+                        {item.image ? (
+                          <img
+                            src={item.image}
+                            alt={item.name || "Product"}
+                            loading="lazy"
+                            className="h-12 w-12 rounded-xl border border-gray-500/20 object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gray-500/10">
+                            <Package size={20} className={mutedClass} />
+                          </div>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`truncate text-sm font-semibold ${textClass}`}
+                          >
+                            {item.name || "Digital Product"}
+                          </p>
+
+                          <p className={`mt-1 text-xs ${mutedClass}`}>
+                            {item.variantName || "Default"} ×{" "}
+                            {item.quantity || 1}
+                          </p>
+                        </div>
+
+                        <p
+                          className={`shrink-0 text-sm font-semibold ${textClass}`}
+                        >
+                          {formatPrice(
+                            Number(item.price || 0) *
+                              Number(item.quantity || 1),
+                          )}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div
+                    className={`my-4 border-t ${
+                      isDark ? "border-white/10" : "border-gray-100"
+                    }`}
+                  />
+
+                  {/* Payment and Total */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p
+                        className={`flex items-center gap-1.5 text-xs ${mutedClass}`}
+                      >
+                        <CreditCard size={13} />
+                        Payment Method
+                      </p>
+
+                      <p className={`mt-1 text-sm font-semibold ${textClass}`}>
+                        {order.paymentMethod || "Not available"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className={`text-xs ${mutedClass}`}>Payment Status</p>
+
+                      <p className="mt-1 text-sm font-semibold text-amber-500">
+                        {order.paymentStatus || "Pending"}
+                      </p>
+                    </div>
+
+                    <div className="col-span-2 flex items-center justify-between gap-3 rounded-xl border border-green-500/10 bg-green-500/5 p-3">
+                      <span className={`text-sm ${mutedClass}`}>
+                        Total Amount
+                      </span>
+
+                      <span className="text-lg font-extrabold text-green-500">
+                        {formatPrice(order.total)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Order Actions */}
+                  {(canCancel || canDelete) && (
+                    <div className="mt-4 flex flex-wrap gap-3">
+                      {canCancel && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfirmAction({
+                              type: "cancel",
+                              orderId: order.orderId,
+                            })
+                          }
+                          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-500 transition hover:bg-red-500/20"
+                        >
+                          <Ban size={16} />
+                          Cancel Order
+                        </button>
+                      )}
+
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setConfirmAction({
+                              type: "delete",
+                              orderId: order.orderId,
+                            })
+                          }
+                          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-500 transition hover:bg-red-500/20"
+                        >
+                          <Trash2 size={16} />
+                          Delete Order
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Details Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => toggleOrder(order.orderId)}
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-green-500/20 py-3 text-sm font-semibold text-green-500 transition hover:border-green-500/40 hover:bg-green-500/5"
+                  >
+                    {isExpanded ? (
+                      <>
+                        Hide Order Details <ChevronUp size={17} />
+                      </>
+                    ) : (
+                      <>
+                        View Order Details <ChevronDown size={17} />
+                      </>
+                    )}
+                  </button>
+
+                  {/* Expanded Details */}
+                  {isExpanded && (
+                    <div
+                      className={`mt-4 space-y-3 rounded-xl border p-4 ${
+                        isDark
+                          ? "border-white/10 bg-black/20"
+                          : "border-gray-200 bg-gray-50"
+                      }`}
+                    >
+                      <h3 className={`text-sm font-bold ${textClass}`}>
+                        Additional Information
+                      </h3>
+
+                      <div className="flex items-start justify-between gap-3 text-sm">
+                        <span className={mutedClass}>Customer Name</span>
+                        <span className={`text-right ${textClass}`}>
+                          {order.customerName || "Not available"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-start justify-between gap-3 text-sm">
+                        <span className={mutedClass}>Phone Number</span>
+                        <span className={`text-right ${textClass}`}>
+                          {order.phone || "Not available"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-start justify-between gap-3 text-sm">
+                        <span className={mutedClass}>Email Address</span>
+                        <span className={`break-all text-right ${textClass}`}>
+                          {order.email || "Not provided"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-start justify-between gap-3 text-sm">
+                        <span className={mutedClass}>Transaction ID</span>
+                        <span className={`break-all text-right ${textClass}`}>
+                          {order.transactionId || "Not available"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-start justify-between gap-3 text-sm">
+                        <span className={mutedClass}>Delivery Method</span>
+                        <span className={`text-right ${textClass}`}>
+                          {order.deliveryMethod || "Not selected"}
+                        </span>
+                      </div>
+
+                      {order.cancelledAt && (
+                        <div className="flex items-start justify-between gap-3 text-sm">
+                          <span className={mutedClass}>Cancelled At</span>
+                          <span className="text-right text-red-500">
+                            {formatDate(order.cancelledAt)}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex items-start justify-between gap-3 text-sm">
+                        <span
+                          className={`flex items-center gap-1 ${mutedClass}`}
+                        >
+                          <Hash size={13} />
+                          Order Reference
+                        </span>
+
+                        <span className={`break-all text-right ${textClass}`}>
+                          {order.orderId || "Not available"}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Continue Shopping */}
+      <Link
+        to="/shop"
+        className="mt-7 inline-flex items-center gap-2 rounded-xl border border-green-500/30 px-5 py-3 text-sm font-bold text-green-500 transition hover:bg-green-500/10"
+      >
+        <ShoppingBag size={17} />
+        Continue Shopping
+        <ArrowRight size={15} />
+      </Link>
+    </section>
+  );
+}
+
+export default MyOrders;
