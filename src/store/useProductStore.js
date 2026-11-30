@@ -9,6 +9,37 @@ const defaultProducts = initialProducts.map((product, index) => ({
   status: product.status || "Active",
 }));
 
+const mergeProducts = (savedProducts) => {
+  if (!Array.isArray(savedProducts)) {
+    return defaultProducts;
+  }
+
+  const defaultMap = new Map(
+    defaultProducts.map((product) => [String(product.id), product]),
+  );
+
+  const savedIds = new Set();
+
+  // Preserve existing products and their saved changes.
+  const existingProducts = savedProducts.map((savedProduct) => {
+    const id = String(savedProduct.id);
+    savedIds.add(id);
+
+    const defaultProduct = defaultMap.get(id);
+
+    return defaultProduct
+      ? { ...defaultProduct, ...savedProduct }
+      : savedProduct;
+  });
+
+  // Add only new products that do not exist in LocalStorage.
+  const newProducts = defaultProducts.filter(
+    (product) => !savedIds.has(String(product.id)),
+  );
+
+  return [...existingProducts, ...newProducts];
+};
+
 const useProductStore = create(
   persist(
     (set) => ({
@@ -55,21 +86,23 @@ const useProductStore = create(
         })),
     }),
     {
-      // Existing LocalStorage key unchanged
       name: "nexora-products",
 
-      // Preserve an intentionally empty product array
-      merge: (persistedState, currentState) => {
-        const savedProducts = persistedState?.products;
+      // Run migration once for existing LocalStorage data.
+      version: 1,
 
-        return {
-          ...currentState,
-          ...persistedState,
-          products: Array.isArray(savedProducts)
-            ? savedProducts
-            : currentState.products,
-        };
-      },
+      migrate: (persistedState) => ({
+        ...persistedState,
+        products: mergeProducts(persistedState?.products),
+      }),
+
+      merge: (persistedState, currentState) => ({
+        ...currentState,
+        ...persistedState,
+        products: Array.isArray(persistedState?.products)
+          ? persistedState.products
+          : currentState.products,
+      }),
     },
   ),
 );
