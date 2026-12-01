@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ShoppingBag,
@@ -21,7 +21,19 @@ import useCartStore from "../store/cartStore";
 import useProductStore from "../store/useProductStore";
 import { useTheme } from "../context/ThemeContext";
 
+const MAX_QUANTITY = 99;
+
 const formatPrice = (price) => `৳${Number(price || 0).toLocaleString("en-BD")}`;
+
+const normalizeStock = (value) => {
+  if (value === "" || value === null || value === undefined) {
+    return null;
+  }
+
+  const stock = Number(value);
+
+  return Number.isInteger(stock) && stock >= 0 ? stock : null;
+};
 
 function Cart() {
   const { isDark } = useTheme();
@@ -40,29 +52,99 @@ function Cart() {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [removeItemId, setRemoveItemId] = useState(null);
 
-  const unavailableItems = safeCartItems.filter((item) => {
-    const currentProduct = safeProducts.find(
-      (product) => String(product.id) === String(item.productId),
-    );
+  // Resolve current product and its current package.
+  const resolvedItems = useMemo(() => {
+    return safeCartItems.map((item) => {
+      const product = safeProducts.find(
+        (current) => String(current.id) === String(item.productId),
+      );
 
-    return (
-      !currentProduct ||
-      (currentProduct.status && currentProduct.status !== "Active")
-    );
-  });
+      if (!product || product.status !== "Active") {
+        return {
+          ...item,
+          currentProduct: product,
+          issue: "unavailable",
+        };
+      }
+
+      const variants = Array.isArray(product.variants) ? product.variants : [];
+
+      let variant = null;
+
+      // Variant products must resolve the exact selected package.
+      if (variants.length > 0) {
+        variant = variants.find((current, index) => {
+          const currentId = String(current.id ?? current.name ?? index);
+
+          return (
+            currentId === String(item.variantId) ||
+            (!current.id && String(current.name) === String(item.variantName))
+          );
+        });
+
+        if (!variant) {
+          return {
+            ...item,
+            currentProduct: product,
+            issue: "variant-unavailable",
+          };
+        }
+      }
+
+      // Default products use product-level price and stock.
+      const currentPrice = Number(variant ? variant.price : product.price);
+
+      if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
+        return {
+          ...item,
+          currentProduct: product,
+          currentVariant: variant,
+          issue: "invalid-price",
+        };
+      }
+
+      const stock = normalizeStock(variant ? variant.stock : product.stock);
+
+      const quantity = Math.max(1, Math.floor(Number(item.quantity) || 1));
+
+      let issue = null;
+
+      if (stock === 0) {
+        issue = "out-of-stock";
+      } else if (stock !== null && quantity > stock) {
+        issue = "insufficient-stock";
+      }
+
+      return {
+        ...item,
+        currentProduct: product,
+        currentVariant: variant,
+        currentPrice,
+        currentStock: stock,
+        currentSku: variant?.sku || item.sku || "",
+        currentVariantName: variant?.name || "Default",
+        currentImage: product.image || item.image || "",
+        currentCategory: product.category || item.category || "",
+        currentQuantity: quantity,
+        issue,
+      };
+    });
+  }, [safeCartItems, safeProducts]);
+
+  const unavailableItems = resolvedItems.filter((item) => item.issue);
 
   const hasUnavailableItems = unavailableItems.length > 0;
 
   const totalQuantity = safeCartItems.reduce(
-    (total, item) => total + Number(item.quantity || 0),
+    (total, item) => total + Math.max(0, Number(item.quantity) || 0),
     0,
   );
 
-  const subtotal = safeCartItems.reduce(
-    (total, item) =>
-      total + Number(item.price || 0) * Number(item.quantity || 0),
-    0,
-  );
+  const subtotal = resolvedItems.reduce((total, item) => {
+    if (item.issue) return total;
+
+    return total + item.currentPrice * item.currentQuantity;
+  }, 0);
 
   const cardTheme = isDark
     ? "border-white/10 bg-[#141A15]"
@@ -80,7 +162,28 @@ function Cart() {
     ? "border-white/10 bg-[#0B0F0C] text-white placeholder:text-gray-600"
     : "border-gray-200 bg-gray-50 text-gray-900 placeholder:text-gray-400";
 
-  // Coupon Handler
+  const getIssueMessage = (item) => {
+    switch (item.issue) {
+      case "unavailable":
+        return "Product is unavailable";
+
+      case "variant-unavailable":
+        return "Selected package is no longer available";
+
+      case "out-of-stock":
+        return "Out of Stock";
+
+      case "insufficient-stock":
+        return `Only ${item.currentStock} item(s) available`;
+
+      case "invalid-price":
+        return "Product price is invalid";
+
+      default:
+        return "";
+    }
+  };
+
   const handleCoupon = (e) => {
     e.preventDefault();
 
@@ -94,18 +197,37 @@ function Cart() {
     });
   };
 
-  // Remove Product
   const handleRemove = (cartId) => {
     removeFromCart(cartId);
     setRemoveItemId(null);
     toast.success("Product removed from cart");
   };
 
-  // Clear Cart
   const handleClearCart = () => {
     clearCart();
     setShowClearConfirm(false);
     toast.success("Cart cleared successfully");
+  };
+
+  const handleUpdateQuantity = (item, nextQuantity) => {
+    if (item.issue) {
+      toast.error("Please remove or review this unavailable item");
+      return;
+    }
+
+    const result = updateQuantity(item.cartId, nextQuantity);
+
+    if (!result?.ok) {
+      if (result?.reason === "insufficient-stock") {
+        toast.error(`Only ${result.availableStock} item(s) available`);
+      } else if (result?.reason === "out-of-stock") {
+        toast.error("This product is out of stock");
+      } else {
+        toast.error("Unable to update quantity");
+      }
+
+      return;
+    }
   };
 
   // Empty Cart
@@ -207,13 +329,13 @@ function Cart() {
 
           <div>
             <h3 className="text-sm font-bold text-amber-300">
-              Some products are no longer available
+              Please review your cart
             </h3>
 
             <p className="mt-1 text-xs leading-6 text-amber-100/70">
-              {unavailableItems.length} product(s) in your cart are inactive or
-              have been removed. Remove these products before proceeding to
-              checkout.
+              {unavailableItems.length} cart item(s) are unavailable, out of
+              stock, or have insufficient stock. Remove or resolve these items
+              before checkout.
             </p>
           </div>
         </div>
@@ -223,12 +345,15 @@ function Cart() {
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
         {/* Cart Products */}
         <div className="space-y-4">
-          {safeCartItems.map((item) => {
-            const isUnavailable = unavailableItems.some(
-              (unavailable) => unavailable.cartId === item.cartId,
-            );
+          {resolvedItems.map((item) => {
+            const isUnavailable = Boolean(item.issue);
+            const itemQuantity = item.currentQuantity || 1;
+            const itemPrice = item.currentPrice ?? Number(item.price || 0);
 
-            const itemQuantity = Number(item.quantity || 1);
+            const maxQuantity =
+              item.currentStock === null
+                ? MAX_QUANTITY
+                : Math.min(MAX_QUANTITY, item.currentStock);
 
             return (
               <div
@@ -246,9 +371,9 @@ function Cart() {
                       : "border-gray-100 bg-gray-50"
                   }`}
                 >
-                  {item.image ? (
+                  {item.currentImage ? (
                     <img
-                      src={item.image}
+                      src={item.currentImage}
                       alt={item.name}
                       loading="lazy"
                       className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
@@ -265,7 +390,9 @@ function Cart() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-green-500">
-                        {item.category}
+                        {typeof item.currentCategory === "string"
+                          ? item.currentCategory
+                          : item.category}
                       </p>
 
                       <Link
@@ -276,13 +403,30 @@ function Cart() {
                       </Link>
 
                       <p className="mt-1 text-xs text-green-500">
-                        Package: {item.variantName || "Default"}
+                        Package:{" "}
+                        {item.currentVariantName ||
+                          item.variantName ||
+                          "Default"}
                       </p>
 
-                      {isUnavailable && (
+                      {item.currentSku && (
+                        <p className={`mt-1 text-[11px] ${mutedTheme}`}>
+                          SKU: {item.currentSku}
+                        </p>
+                      )}
+
+                      {item.issue && (
                         <span className="mt-2 inline-block rounded-md bg-amber-400/10 px-2 py-1 text-[10px] font-bold text-amber-500">
-                          Currently Unavailable
+                          {getIssueMessage(item)}
                         </span>
+                      )}
+
+                      {!item.issue && (
+                        <p className={`mt-1 text-[11px] ${mutedTheme}`}>
+                          {item.currentStock === null
+                            ? "Unlimited Stock"
+                            : `Available: ${item.currentStock}`}
+                        </p>
                       )}
                     </div>
 
@@ -308,12 +452,9 @@ function Cart() {
                     >
                       <button
                         type="button"
-                        disabled={itemQuantity <= 1}
+                        disabled={itemQuantity <= 1 || isUnavailable}
                         onClick={() =>
-                          updateQuantity(
-                            item.cartId,
-                            Math.max(1, itemQuantity - 1),
-                          )
+                          handleUpdateQuantity(item, itemQuantity - 1)
                         }
                         aria-label="Decrease quantity"
                         className={`rounded-lg p-1.5 transition hover:bg-green-500/10 hover:text-green-500 disabled:cursor-not-allowed disabled:opacity-30 ${headingTheme}`}
@@ -329,12 +470,13 @@ function Cart() {
 
                       <button
                         type="button"
-                        disabled={itemQuantity >= 99}
+                        disabled={
+                          isUnavailable ||
+                          itemQuantity >= maxQuantity ||
+                          itemQuantity >= MAX_QUANTITY
+                        }
                         onClick={() =>
-                          updateQuantity(
-                            item.cartId,
-                            Math.min(99, itemQuantity + 1),
-                          )
+                          handleUpdateQuantity(item, itemQuantity + 1)
                         }
                         aria-label="Increase quantity"
                         className={`rounded-lg p-1.5 transition hover:bg-green-500/10 hover:text-green-500 disabled:cursor-not-allowed disabled:opacity-30 ${headingTheme}`}
@@ -345,12 +487,14 @@ function Cart() {
 
                     {/* Item Total */}
                     <div className="text-right">
-                      <p className={`text-[10px] ${mutedTheme}`}>Item Total</p>
+                      <p className={`text-[10px] ${mutedTheme}`}>
+                        Unit Price: {formatPrice(itemPrice)}
+                      </p>
 
                       <p
                         className={`text-sm font-extrabold sm:text-base ${headingTheme}`}
                       >
-                        {formatPrice(Number(item.price || 0) * itemQuantity)}
+                        {formatPrice(itemPrice * itemQuantity)}
                       </p>
                     </div>
                   </div>
@@ -480,7 +624,9 @@ function Cart() {
                 onClick={(e) => {
                   if (hasUnavailableItems) {
                     e.preventDefault();
-                    toast.error("Please remove unavailable products first");
+                    toast.error(
+                      "Please remove or resolve unavailable products first",
+                    );
                   }
                 }}
                 className={`mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-green-950/20 transition hover:-translate-y-0.5 hover:bg-green-700 ${
@@ -490,7 +636,7 @@ function Cart() {
                 <ShoppingBag size={19} />
 
                 {hasUnavailableItems
-                  ? "Remove Unavailable Products First"
+                  ? "Review Unavailable Products"
                   : "Proceed to Checkout"}
               </Link>
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -18,6 +18,8 @@ import useProductStore from "../store/useProductStore";
 import useCartStore from "../store/cartStore";
 import ProductCard from "../components/products/ProductCard";
 
+const MAX_QUANTITY = 99;
+
 const formatPrice = (price) => Number(price || 0).toLocaleString("en-BD");
 
 const getVariantKey = (variant, index) =>
@@ -25,9 +27,11 @@ const getVariantKey = (variant, index) =>
 
 const getCategoryName = (category) => {
   if (typeof category === "string") return category;
+
   if (category && typeof category === "object") {
     return category.name || category.title || "";
   }
+
   return "";
 };
 
@@ -41,6 +45,17 @@ const getCategoryKey = (category) => {
   return String(category || "")
     .trim()
     .toLowerCase();
+};
+
+// null means unlimited stock.
+const getStock = (value) => {
+  if (value === "" || value === null || value === undefined) {
+    return null;
+  }
+
+  const stock = Number(value);
+
+  return Number.isInteger(stock) && stock >= 0 ? stock : null;
 };
 
 function ProductDetails() {
@@ -61,6 +76,39 @@ function ProductDetails() {
     setSelectedVariant(variants.length ? getVariantKey(variants[0], 0) : "");
     setQuantity(1);
   }, [id, product]);
+
+  const variant = useMemo(
+    () =>
+      variants.find(
+        (item, index) => getVariantKey(item, index) === selectedVariant,
+      ),
+    [variants, selectedVariant],
+  );
+
+  const unitPrice = Number(variant?.price ?? product?.price ?? 0);
+
+  const stock = getStock(variant ? variant.stock : product?.stock);
+
+  const isOutOfStock = stock === 0;
+  const isUnlimitedStock = stock === null;
+
+  const maxQuantity = isUnlimitedStock
+    ? MAX_QUANTITY
+    : Math.min(MAX_QUANTITY, stock);
+
+  const totalPrice = unitPrice * quantity;
+
+  const categoryName = getCategoryName(product?.category);
+  const productCategoryKey = getCategoryKey(product?.category);
+
+  const relatedProducts = products
+    .filter(
+      (item) =>
+        String(item.id) !== String(product?.id) &&
+        getCategoryKey(item.category) === productCategoryKey &&
+        item.status !== "Inactive",
+    )
+    .slice(0, 4);
 
   if (!product || product.status === "Inactive") {
     return (
@@ -88,33 +136,16 @@ function ProductDetails() {
     );
   }
 
-  const variant = variants.find(
-    (item, index) => getVariantKey(item, index) === selectedVariant,
-  );
-
-  const unitPrice = Number(variant?.price ?? product.price ?? 0);
-
-  const totalPrice = unitPrice * quantity;
-  const categoryName = getCategoryName(product.category);
-
-  const productCategoryKey = getCategoryKey(product.category);
-
-  const relatedProducts = products
-    .filter((item) => {
-      return (
-        String(item.id) !== String(product.id) &&
-        getCategoryKey(item.category) === productCategoryKey &&
-        item.status !== "Inactive"
-      );
-    })
-    .slice(0, 4);
-
   const getCartVariant = () => {
     if (!variant) return undefined;
 
     return {
       ...variant,
       id: variant.id ?? selectedVariant,
+      name: variant.name,
+      price: unitPrice,
+      stock,
+      sku: variant.sku || "",
     };
   };
 
@@ -129,20 +160,56 @@ function ProductDetails() {
       return false;
     }
 
+    if (isOutOfStock) {
+      toast.error("This package is out of stock");
+      return false;
+    }
+
+    if (stock !== null && quantity > stock) {
+      toast.error(`Only ${stock} item(s) available`);
+      return false;
+    }
+
     return true;
   };
 
   const handleAddToCart = () => {
     if (!validateProduct()) return;
 
-    addToCart(product, getCartVariant(), quantity);
+    const result = addToCart(product, getCartVariant(), quantity);
+
+    if (!result?.ok) {
+      if (result?.reason === "out-of-stock") {
+        toast.error("This package is out of stock");
+      } else if (result?.reason === "insufficient-stock") {
+        toast.error(`Only ${result.availableStock} item(s) available`);
+      } else {
+        toast.error("Unable to add product to cart");
+      }
+
+      return;
+    }
+
     toast.success("Product added to cart!");
   };
 
   const handleBuyNow = () => {
     if (!validateProduct()) return;
 
-    addToCart(product, getCartVariant(), quantity);
+    const result = addToCart(product, getCartVariant(), quantity);
+
+    if (!result?.ok) {
+      if (result?.reason === "out-of-stock") {
+        toast.error("This package is out of stock");
+      } else if (result?.reason === "insufficient-stock") {
+        toast.error(`Only ${result.availableStock} item(s) available`);
+      } else {
+        toast.error("Unable to proceed with this product");
+      }
+
+      return;
+    }
+
     navigate("/checkout");
   };
 
@@ -219,9 +286,15 @@ function ProductDetails() {
               {categoryName || "Digital Product"}
             </span>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1.5 text-xs font-medium text-amber-300">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${
+                isOutOfStock
+                  ? "border-red-400/20 bg-red-400/10 text-red-300"
+                  : "border-emerald-400/20 bg-emerald-400/10 text-emerald-300"
+              }`}
+            >
               <CheckCircle2 size={13} />
-              Confirm availability
+              {isOutOfStock ? "Out of Stock" : "Available"}
             </span>
           </div>
 
@@ -253,6 +326,18 @@ function ProductDetails() {
             <p className="mt-2 text-xs text-[#AAA3C1]">
               ৳{formatPrice(unitPrice)} × {quantity} quantity
             </p>
+
+            {variant?.sku && (
+              <p className="mt-2 text-xs text-[#AAA3C1]">SKU: {variant.sku}</p>
+            )}
+
+            <p className="mt-2 text-xs text-[#AAA3C1]">
+              {isOutOfStock
+                ? "This package is currently unavailable."
+                : isUnlimitedStock
+                  ? "Stock: Unlimited"
+                  : `Available stock: ${stock}`}
+            </p>
           </div>
 
           {/* Package Selection */}
@@ -270,18 +355,23 @@ function ProductDetails() {
                 {variants.map((item, index) => {
                   const variantId = getVariantKey(item, index);
                   const isSelected = selectedVariant === variantId;
+                  const itemStock = getStock(item.stock);
+                  const itemOutOfStock = itemStock === 0;
 
                   return (
                     <button
                       key={variantId}
                       type="button"
-                      onClick={() => setSelectedVariant(variantId)}
+                      onClick={() => {
+                        setSelectedVariant(variantId);
+                        setQuantity(1);
+                      }}
                       aria-pressed={isSelected}
                       className={`relative rounded-xl border p-3 text-left transition ${
                         isSelected
                           ? "border-[#8B5CF6] bg-[#8B5CF6]/15 shadow-lg shadow-purple-500/10"
                           : "border-white/10 bg-[#211B3B] hover:border-[#8B5CF6]/50"
-                      }`}
+                      } ${itemOutOfStock ? "opacity-60" : ""}`}
                     >
                       {isSelected && (
                         <CheckCircle2
@@ -296,6 +386,18 @@ function ProductDetails() {
 
                       <span className="mt-3 block text-sm font-bold text-[#B99AFF]">
                         ৳{formatPrice(item.price)}
+                      </span>
+
+                      <span
+                        className={`mt-2 block text-[10px] ${
+                          itemOutOfStock ? "text-red-300" : "text-[#AAA3C1]"
+                        }`}
+                      >
+                        {itemOutOfStock
+                          ? "Out of Stock"
+                          : itemStock === null
+                            ? "Unlimited Stock"
+                            : `${itemStock} available`}
                       </span>
                     </button>
                   );
@@ -312,7 +414,7 @@ function ProductDetails() {
               <button
                 type="button"
                 aria-label="Decrease quantity"
-                disabled={quantity <= 1}
+                disabled={quantity <= 1 || isOutOfStock}
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -326,15 +428,21 @@ function ProductDetails() {
               <button
                 type="button"
                 aria-label="Increase quantity"
-                disabled={quantity >= 99}
-                onClick={() => setQuantity((q) => Math.min(99, q + 1))}
+                disabled={isOutOfStock || quantity >= maxQuantity}
+                onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))}
                 className="flex h-9 w-9 items-center justify-center rounded-lg text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Plus size={17} />
               </button>
             </div>
 
-            <p className="mt-2 text-xs text-[#AAA3C1]">Maximum quantity: 99</p>
+            <p className="mt-2 text-xs text-[#AAA3C1]">
+              {isOutOfStock
+                ? "This package is not currently available."
+                : isUnlimitedStock
+                  ? "Maximum quantity: 99"
+                  : `Maximum available quantity: ${maxQuantity}`}
+            </p>
           </div>
 
           {/* Action Buttons */}
@@ -342,19 +450,23 @@ function ProductDetails() {
             <button
               type="button"
               onClick={handleAddToCart}
-              className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xl border border-[#8B5CF6] bg-[#8B5CF6]/10 px-6 py-4 text-sm font-bold text-[#B99AFF] transition hover:bg-[#8B5CF6] hover:text-white"
+              disabled={isOutOfStock}
+              className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xl border border-[#8B5CF6] bg-[#8B5CF6]/10 px-6 py-4 text-sm font-bold text-[#B99AFF] transition hover:bg-[#8B5CF6] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ShoppingCart size={19} />
-              Add to Cart
+              {isOutOfStock ? "Out of Stock" : "Add to Cart"}
             </button>
 
             <button
               type="button"
               onClick={handleBuyNow}
-              className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] px-6 py-4 text-sm font-bold text-white shadow-lg shadow-purple-500/20 transition hover:brightness-110"
+              disabled={isOutOfStock}
+              className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] px-6 py-4 text-sm font-bold text-white shadow-lg shadow-purple-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ShoppingBag size={19} />
-              Buy Now — ৳{formatPrice(totalPrice)}
+              {isOutOfStock
+                ? "Out of Stock"
+                : `Buy Now — ৳${formatPrice(totalPrice)}`}
             </button>
           </div>
 

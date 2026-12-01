@@ -3,16 +3,66 @@ import { persist } from "zustand/middleware";
 
 import initialProducts from "../data/products";
 
-const defaultProducts = initialProducts.map((product, index) => ({
+const createVariantId = () =>
+  `variant-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+const normalizeStock = (value) => {
+  if (value === "" || value === null || value === undefined) {
+    return null; // Unlimited stock
+  }
+
+  const stock = Number(value);
+
+  return Number.isInteger(stock) && stock >= 0 ? stock : null;
+};
+
+const normalizeVariants = (variants = [], previousVariants = []) => {
+  if (!Array.isArray(variants)) return [];
+
+  return variants.map((variant, index) => {
+    const previous = previousVariants.find((item) => {
+      if (variant.id && item.id) {
+        return String(variant.id) === String(item.id);
+      }
+
+      if (variant.sku && item.sku) {
+        return variant.sku.trim() === item.sku.trim();
+      }
+
+      return (
+        variant.name?.trim().toLowerCase() === item.name?.trim().toLowerCase()
+      );
+    });
+
+    return {
+      ...variant,
+      id: variant.id || previous?.id || createVariantId(),
+      name: String(variant.name || "").trim(),
+      price: Number(variant.price || 0),
+      stock: normalizeStock(variant.stock),
+      sku: String(variant.sku || "").trim(),
+    };
+  });
+};
+
+const normalizeProduct = (product, previousProduct = null) => ({
   ...product,
-  id: product.id || index + 1,
-  status: product.status || "Active",
-}));
+  variants: normalizeVariants(
+    product.variants,
+    previousProduct?.variants || [],
+  ),
+});
+
+const defaultProducts = initialProducts.map((product, index) =>
+  normalizeProduct({
+    ...product,
+    id: product.id || index + 1,
+    status: product.status || "Active",
+  }),
+);
 
 const mergeProducts = (savedProducts) => {
-  if (!Array.isArray(savedProducts)) {
-    return defaultProducts;
-  }
+  if (!Array.isArray(savedProducts)) return defaultProducts;
 
   const defaultMap = new Map(
     defaultProducts.map((product) => [String(product.id), product]),
@@ -20,19 +70,18 @@ const mergeProducts = (savedProducts) => {
 
   const savedIds = new Set();
 
-  // Preserve existing products and their saved changes.
   const existingProducts = savedProducts.map((savedProduct) => {
     const id = String(savedProduct.id);
     savedIds.add(id);
 
     const defaultProduct = defaultMap.get(id);
 
-    return defaultProduct
-      ? { ...defaultProduct, ...savedProduct }
-      : savedProduct;
+    return normalizeProduct(
+      defaultProduct ? { ...defaultProduct, ...savedProduct } : savedProduct,
+      defaultProduct,
+    );
   });
 
-  // Add only new products that do not exist in LocalStorage.
   const newProducts = defaultProducts.filter(
     (product) => !savedIds.has(String(product.id)),
   );
@@ -48,11 +97,11 @@ const useProductStore = create(
       addProduct: (product) =>
         set((state) => ({
           products: [
-            {
+            normalizeProduct({
               ...product,
-              id: Date.now(),
+              id: product.id || Date.now(),
               status: product.status || "Active",
-            },
+            }),
             ...state.products,
           ],
         })),
@@ -61,7 +110,7 @@ const useProductStore = create(
         set((state) => ({
           products: state.products.map((product) =>
             String(product.id) === String(id)
-              ? { ...product, ...updatedData }
+              ? normalizeProduct({ ...product, ...updatedData }, product)
               : product,
           ),
         })),
@@ -87,9 +136,7 @@ const useProductStore = create(
     }),
     {
       name: "nexora-products",
-
-      // Run migration once for existing LocalStorage data.
-      version: 1,
+      version: 2,
 
       migrate: (persistedState) => ({
         ...persistedState,
@@ -99,9 +146,7 @@ const useProductStore = create(
       merge: (persistedState, currentState) => ({
         ...currentState,
         ...persistedState,
-        products: Array.isArray(persistedState?.products)
-          ? persistedState.products
-          : currentState.products,
+        products: mergeProducts(persistedState?.products),
       }),
     },
   ),

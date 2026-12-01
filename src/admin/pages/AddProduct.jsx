@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   Save,
   Image as ImageIcon,
+  Package,
+  Layers,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -27,10 +29,13 @@ const initialForm = {
   description: "",
   price: "",
   oldPrice: "",
+  stock: "",
+  sku: "",
   badge: "",
   status: "Active",
   deliveryType: "Manual",
-  variants: [{ ...initialVariant }],
+  productType: "default",
+  variants: [],
 };
 
 const createSlug = (value) =>
@@ -56,11 +61,10 @@ function AddProduct() {
   const [form, setForm] = useState(initialForm);
 
   const inputClass =
-    "mt-2 w-full rounded-xl border border-white/10 bg-[#171326] px-4 py-3 text-sm text-white outline-none transition focus:border-purple-500";
+    "mt-2 w-full rounded-xl border border-white/10 bg-[#171326] px-4 py-3 text-sm text-white outline-none transition focus:border-green-500";
 
   const labelClass = "text-sm font-medium text-[#AAA3C1]";
 
-  // Handle Input Change
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -70,7 +74,20 @@ function AddProduct() {
     }));
   };
 
-  // Handle Variant Change
+  // Switch between Default Product and Variant Product
+  const handleProductTypeChange = (type) => {
+    setForm((prev) => ({
+      ...prev,
+      productType: type,
+      variants:
+        type === "variant"
+          ? prev.variants.length
+            ? prev.variants
+            : [{ ...initialVariant }]
+          : [],
+    }));
+  };
+
   const handleVariantChange = (index, field, value) => {
     setForm((prev) => ({
       ...prev,
@@ -80,7 +97,6 @@ function AddProduct() {
     }));
   };
 
-  // Add Variant
   const addVariant = () => {
     setForm((prev) => ({
       ...prev,
@@ -88,7 +104,6 @@ function AddProduct() {
     }));
   };
 
-  // Remove Variant
   const removeVariant = (index) => {
     setForm((prev) => ({
       ...prev,
@@ -96,7 +111,6 @@ function AddProduct() {
     }));
   };
 
-  // Submit Product
   const handleSubmit = (event) => {
     event.preventDefault();
 
@@ -120,7 +134,16 @@ function AddProduct() {
       return;
     }
 
-    // Verify selected category is still Active
+    const productStock = form.stock.trim() === "" ? null : Number(form.stock);
+
+    if (
+      productStock !== null &&
+      (!Number.isInteger(productStock) || productStock < 0)
+    ) {
+      toast.error("Product Stock must be a non-negative whole number");
+      return;
+    }
+
     const selectedCategory = activeCategories.find(
       (category) => category.name === form.category,
     );
@@ -130,54 +153,54 @@ function AddProduct() {
       return;
     }
 
-    // Validate and prepare variants
+    // Validate variants only when Variant Product is selected
     const validVariants = [];
 
-    for (let index = 0; index < form.variants.length; index += 1) {
-      const variant = form.variants[index];
-
-      const hasName = variant.name.trim() !== "";
-      const hasPrice = variant.price !== "";
-      const hasAnyValue =
-        hasName ||
-        hasPrice ||
-        String(variant.stock).trim() !== "" ||
-        variant.sku.trim() !== "";
-
-      // Ignore completely empty variant rows
-      if (!hasAnyValue) continue;
-
-      if (!hasName || !hasPrice) {
-        toast.error(
-          `Variant ${index + 1}: Package Name and Price are required`,
-        );
+    if (form.productType === "variant") {
+      if (form.variants.length === 0) {
+        toast.error("Please add at least one package");
         return;
       }
 
-      const variantPrice = Number(variant.price);
-      const variantStock = variant.stock === "" ? 0 : Number(variant.stock);
+      for (let index = 0; index < form.variants.length; index += 1) {
+        const variant = form.variants[index];
 
-      if (!Number.isFinite(variantPrice) || variantPrice < 0) {
-        toast.error(`Variant ${index + 1}: Invalid price`);
-        return;
+        const hasName = variant.name.trim() !== "";
+        const hasPrice = variant.price !== "";
+
+        if (!hasName || !hasPrice) {
+          toast.error(`Package ${index + 1}: Name and Price are required`);
+          return;
+        }
+
+        const variantPrice = Number(variant.price);
+        const variantStock =
+          variant.stock.trim() === "" ? null : Number(variant.stock);
+
+        if (!Number.isFinite(variantPrice) || variantPrice < 0) {
+          toast.error(`Package ${index + 1}: Invalid price`);
+          return;
+        }
+
+        if (
+          variantStock !== null &&
+          (!Number.isInteger(variantStock) || variantStock < 0)
+        ) {
+          toast.error(
+            `Package ${index + 1}: Stock must be a non-negative whole number`,
+          );
+          return;
+        }
+
+        validVariants.push({
+          name: variant.name.trim(),
+          price: variantPrice,
+          ...(variantStock !== null && { stock: variantStock }),
+          sku: variant.sku.trim(),
+        });
       }
-
-      if (!Number.isInteger(variantStock) || variantStock < 0) {
-        toast.error(
-          `Variant ${index + 1}: Stock must be a non-negative whole number`,
-        );
-        return;
-      }
-
-      validVariants.push({
-        name: variant.name.trim(),
-        price: variantPrice,
-        stock: variantStock,
-        sku: variant.sku.trim(),
-      });
     }
 
-    // Generate product slug
     const slug = createSlug(form.name);
 
     if (!slug) {
@@ -195,8 +218,12 @@ function AddProduct() {
       slug,
       price: productPrice,
       oldPrice,
-      variants: validVariants,
-      path: `/category/${selectedCategory.slug || createSlug(selectedCategory.name)}`,
+      ...(productStock !== null && { stock: productStock }),
+      sku: form.sku.trim(),
+      variants: form.productType === "variant" ? validVariants : [],
+      path: `/category/${
+        selectedCategory.slug || createSlug(selectedCategory.name)
+      }`,
       status: form.status,
       deliveryType: form.deliveryType,
     };
@@ -247,7 +274,7 @@ function AddProduct() {
                 name="name"
                 value={form.name}
                 onChange={handleChange}
-                placeholder="e.g. ChatGPT Plus"
+                placeholder="e.g. Poe Premium"
                 className={inputClass}
                 required
               />
@@ -292,10 +319,9 @@ function AddProduct() {
               Product Image URL
               <input
                 name="image"
-                type="text"
                 value={form.image}
                 onChange={handleChange}
-                placeholder="/images/products/chatgpt-plus.png"
+                placeholder="/images/products/product.png"
                 className={inputClass}
               />
               <span className="mt-2 block text-xs text-[#817995]">
@@ -304,7 +330,6 @@ function AddProduct() {
             </label>
           </div>
 
-          {/* Description */}
           <label className={`${labelClass} mt-5 block`}>
             Product Description
             <textarea
@@ -340,7 +365,6 @@ function AddProduct() {
                   <p className="text-sm font-semibold text-white">
                     {form.name || "Product Image"}
                   </p>
-
                   <p className="mt-1 break-all text-xs text-[#AAA3C1]">
                     {form.image}
                   </p>
@@ -355,9 +379,83 @@ function AddProduct() {
           )}
         </section>
 
+        {/* Product Type */}
+        <section className="rounded-2xl border border-white/10 bg-[#211B3B] p-5 sm:p-6">
+          <h2 className="mb-2 text-lg font-semibold">Product Package Type</h2>
+
+          <p className="mb-5 text-sm text-[#AAA3C1]">
+            Choose whether this product has one default package or multiple
+            packages.
+          </p>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => handleProductTypeChange("default")}
+              className={`rounded-xl border p-4 text-left transition ${
+                form.productType === "default"
+                  ? "border-green-500 bg-green-500/10"
+                  : "border-white/10 bg-[#171326] hover:border-white/20"
+              }`}
+            >
+              <Package
+                size={23}
+                className={
+                  form.productType === "default"
+                    ? "text-green-400"
+                    : "text-[#AAA3C1]"
+                }
+              />
+
+              <p className="mt-3 font-semibold text-white">Default Product</p>
+
+              <p className="mt-1 text-xs text-[#AAA3C1]">
+                One package with a single price, stock and SKU.
+              </p>
+
+              <p className="mt-3 text-xs font-medium text-green-400">
+                {form.productType === "default" ? "Selected" : "Select"}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleProductTypeChange("variant")}
+              className={`rounded-xl border p-4 text-left transition ${
+                form.productType === "variant"
+                  ? "border-green-500 bg-green-500/10"
+                  : "border-white/10 bg-[#171326] hover:border-white/20"
+              }`}
+            >
+              <Layers
+                size={23}
+                className={
+                  form.productType === "variant"
+                    ? "text-green-400"
+                    : "text-[#AAA3C1]"
+                }
+              />
+
+              <p className="mt-3 font-semibold text-white">Multiple Packages</p>
+
+              <p className="mt-1 text-xs text-[#AAA3C1]">
+                Add packages with different prices, stock and SKUs.
+              </p>
+
+              <p className="mt-3 text-xs font-medium text-green-400">
+                {form.productType === "variant" ? "Selected" : "Select"}
+              </p>
+            </button>
+          </div>
+        </section>
+
         {/* Pricing */}
         <section className="rounded-2xl border border-white/10 bg-[#211B3B] p-5 sm:p-6">
-          <h2 className="mb-5 text-lg font-semibold">Pricing</h2>
+          <h2 className="mb-5 text-lg font-semibold">
+            {form.productType === "variant"
+              ? "Base Pricing"
+              : "Product Pricing"}
+          </h2>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <label className={labelClass}>
@@ -373,6 +471,11 @@ function AddProduct() {
                 className={inputClass}
                 required
               />
+              <span className="mt-2 block text-xs text-[#817995]">
+                {form.productType === "variant"
+                  ? "Base/fallback price. Individual package prices are set below."
+                  : "The selling price of this default package."}
+              </span>
             </label>
 
             <label className={labelClass}>
@@ -389,6 +492,38 @@ function AddProduct() {
               />
             </label>
           </div>
+
+          {form.productType === "default" && (
+            <div className="mt-5 grid gap-5 sm:grid-cols-2">
+              <label className={labelClass}>
+                Stock
+                <input
+                  name="stock"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={form.stock}
+                  onChange={handleChange}
+                  placeholder="Leave empty for unlimited"
+                  className={inputClass}
+                />
+                <span className="mt-2 block text-xs text-[#817995]">
+                  Empty = Unlimited. Enter 0 = Out of Stock.
+                </span>
+              </label>
+
+              <label className={labelClass}>
+                SKU
+                <input
+                  name="sku"
+                  value={form.sku}
+                  onChange={handleChange}
+                  placeholder="AIS-POE-001"
+                  className={inputClass}
+                />
+              </label>
+            </div>
+          )}
 
           <label className={`${labelClass} mt-5 block`}>
             Product Badge
@@ -408,106 +543,119 @@ function AddProduct() {
         </section>
 
         {/* Variants */}
-        <section className="rounded-2xl border border-white/10 bg-[#211B3B] p-5 sm:p-6">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold">Packages / Variants</h2>
+        {form.productType === "variant" && (
+          <section className="rounded-2xl border border-white/10 bg-[#211B3B] p-5 sm:p-6">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold">Packages / Variants</h2>
 
-              <p className="mt-1 text-xs text-[#AAA3C1]">
-                Add different packages with independent prices and stock.
-              </p>
+                <p className="mt-1 text-xs text-[#AAA3C1]">
+                  Each package has its own price, stock and SKU.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={addVariant}
+                className="flex items-center gap-2 rounded-lg bg-green-500/15 px-3 py-2 text-sm text-green-400 hover:bg-green-500/25"
+              >
+                <Plus size={17} />
+                Add Package
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={addVariant}
-              className="flex items-center gap-2 rounded-lg bg-purple-600/20 px-3 py-2 text-sm text-[#B99AFF] hover:bg-purple-600/30"
-            >
-              <Plus size={17} />
-              Add Variant
-            </button>
-          </div>
+            <div className="space-y-4">
+              {form.variants.map((variant, index) => (
+                <div
+                  key={index}
+                  className="rounded-xl border border-white/10 bg-[#171326] p-4"
+                >
+                  <div className="mb-4 flex items-center justify-between">
+                    <p className="text-sm font-semibold">Package {index + 1}</p>
 
-          <div className="space-y-4">
-            {form.variants.map((variant, index) => (
-              <div
-                key={index}
-                className="rounded-xl border border-white/10 bg-[#171326] p-4"
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <p className="text-sm font-semibold">Variant {index + 1}</p>
+                    {form.variants.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeVariant(index)}
+                        className="rounded-lg p-2 text-red-400 hover:bg-red-500/10"
+                        aria-label={`Remove package ${index + 1}`}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    )}
+                  </div>
 
-                  {form.variants.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeVariant(index)}
-                      className="rounded-lg p-2 text-red-400 hover:bg-red-500/10"
-                      aria-label={`Remove variant ${index + 1}`}
-                    >
-                      <Trash2 size={17} />
-                    </button>
-                  )}
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <label className={labelClass}>
+                      Package Name *
+                      <input
+                        value={variant.name}
+                        onChange={(event) =>
+                          handleVariantChange(index, "name", event.target.value)
+                        }
+                        placeholder="1 Month"
+                        className={inputClass}
+                      />
+                    </label>
+
+                    <label className={labelClass}>
+                      Price (৳) *
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={variant.price}
+                        onChange={(event) =>
+                          handleVariantChange(
+                            index,
+                            "price",
+                            event.target.value,
+                          )
+                        }
+                        placeholder="350"
+                        className={inputClass}
+                      />
+                    </label>
+
+                    <label className={labelClass}>
+                      Stock
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={variant.stock}
+                        onChange={(event) =>
+                          handleVariantChange(
+                            index,
+                            "stock",
+                            event.target.value,
+                          )
+                        }
+                        placeholder="Unlimited"
+                        className={inputClass}
+                      />
+                      <span className="mt-1 block text-xs text-[#817995]">
+                        Empty = Unlimited
+                      </span>
+                    </label>
+
+                    <label className={labelClass}>
+                      SKU
+                      <input
+                        value={variant.sku}
+                        onChange={(event) =>
+                          handleVariantChange(index, "sku", event.target.value)
+                        }
+                        placeholder="AIS-001"
+                        className={inputClass}
+                      />
+                    </label>
+                  </div>
                 </div>
-
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <label className={labelClass}>
-                    Package Name
-                    <input
-                      value={variant.name}
-                      onChange={(event) =>
-                        handleVariantChange(index, "name", event.target.value)
-                      }
-                      placeholder="1 Month"
-                      className={inputClass}
-                    />
-                  </label>
-
-                  <label className={labelClass}>
-                    Price (৳)
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={variant.price}
-                      onChange={(event) =>
-                        handleVariantChange(index, "price", event.target.value)
-                      }
-                      placeholder="350"
-                      className={inputClass}
-                    />
-                  </label>
-
-                  <label className={labelClass}>
-                    Stock
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={variant.stock}
-                      onChange={(event) =>
-                        handleVariantChange(index, "stock", event.target.value)
-                      }
-                      placeholder="10"
-                      className={inputClass}
-                    />
-                  </label>
-
-                  <label className={labelClass}>
-                    SKU
-                    <input
-                      value={variant.sku}
-                      onChange={(event) =>
-                        handleVariantChange(index, "sku", event.target.value)
-                      }
-                      placeholder="AIS-001"
-                      className={inputClass}
-                    />
-                  </label>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Delivery & Status */}
         <section className="rounded-2xl border border-white/10 bg-[#211B3B] p-5 sm:p-6">
@@ -558,7 +706,7 @@ function AddProduct() {
           <button
             type="submit"
             disabled={isSaving || activeCategories.length === 0}
-            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-blue-500 px-6 py-3 text-sm font-semibold hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex items-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Save size={18} />
             {isSaving ? "Saving..." : "Save Product"}

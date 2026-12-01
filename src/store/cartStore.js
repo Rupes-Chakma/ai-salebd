@@ -17,20 +17,47 @@ const safePrice = (value) => {
   return Number.isFinite(price) && price >= 0 ? price : 0;
 };
 
+// null means unlimited stock. Zero means out of stock.
+const normalizeStock = (value) => {
+  if (value === "" || value === null || value === undefined) {
+    return null;
+  }
+
+  const stock = Number(value);
+
+  return Number.isInteger(stock) && stock >= 0 ? stock : null;
+};
+
+const getStockLimit = (variant, product) =>
+  normalizeStock(variant?.stock ?? product?.stock);
+
 const useCartStore = create(
   persist(
     (set, get) => ({
       cartItems: [],
 
-      // Add Product to Cart
       addToCart: (product, variant, quantity = 1) => {
-        if (!product?.id) return;
+        if (!product?.id) {
+          return { ok: false, reason: "invalid-product" };
+        }
+
+        if (product.status && product.status !== "Active") {
+          return { ok: false, reason: "unavailable" };
+        }
 
         const productId = String(product.id);
         const variantId = String(variant?.id ?? variant?.name ?? "default");
-
         const requestedQuantity = safeQuantity(quantity);
         const price = safePrice(variant?.price ?? product.price);
+        const stock = getStockLimit(variant, product);
+
+        if (variant && !variant.name) {
+          return { ok: false, reason: "invalid-variant" };
+        }
+
+        if (stock === 0) {
+          return { ok: false, reason: "out-of-stock" };
+        }
 
         const existingItem = get().cartItems.find(
           (item) =>
@@ -38,22 +65,32 @@ const useCartStore = create(
             String(item.variantId) === variantId,
         );
 
+        const nextQuantity = existingItem
+          ? safeQuantity(existingItem.quantity) + requestedQuantity
+          : requestedQuantity;
+
+        if (stock !== null && nextQuantity > stock) {
+          return {
+            ok: false,
+            reason: "insufficient-stock",
+            availableStock: stock,
+          };
+        }
+
+        if (nextQuantity > MAX_QUANTITY) {
+          return { ok: false, reason: "max-quantity" };
+        }
+
         if (existingItem) {
           set((state) => ({
             cartItems: state.cartItems.map((item) =>
               item.cartId === existingItem.cartId
-                ? {
-                    ...item,
-                    quantity: Math.min(
-                      MAX_QUANTITY,
-                      safeQuantity(item.quantity) + requestedQuantity,
-                    ),
-                  }
+                ? { ...item, quantity: nextQuantity }
                 : item,
             ),
           }));
 
-          return;
+          return { ok: true };
         }
 
         set((state) => ({
@@ -67,35 +104,57 @@ const useCartStore = create(
               category: product.category || "",
               image: product.image || "",
               variantName: variant?.name || "Default",
+              sku: variant?.sku || "",
+              stock,
               price,
               quantity: requestedQuantity,
             },
           ],
         }));
+
+        return { ok: true };
       },
 
-      // Remove Product
-      removeFromCart: (cartId) => {
+      removeFromCart: (cartId) =>
         set((state) => ({
           cartItems: state.cartItems.filter((item) => item.cartId !== cartId),
-        }));
-      },
+        })),
 
-      // Update Quantity
       updateQuantity: (cartId, quantity) => {
-        const safeValue = safeQuantity(quantity);
+        const requestedQuantity = safeQuantity(quantity);
+        const item = get().cartItems.find(
+          (current) => current.cartId === cartId,
+        );
+
+        if (!item) return { ok: false, reason: "item-not-found" };
+
+        const stock = normalizeStock(item.stock);
+
+        if (stock === 0) {
+          return { ok: false, reason: "out-of-stock" };
+        }
+
+        if (stock !== null && requestedQuantity > stock) {
+          return {
+            ok: false,
+            reason: "insufficient-stock",
+            availableStock: stock,
+          };
+        }
 
         set((state) => ({
-          cartItems: state.cartItems.map((item) =>
-            item.cartId === cartId ? { ...item, quantity: safeValue } : item,
+          cartItems: state.cartItems.map((current) =>
+            current.cartId === cartId
+              ? { ...current, quantity: requestedQuantity }
+              : current,
           ),
         }));
+
+        return { ok: true };
       },
 
-      // Clear Cart
       clearCart: () => set({ cartItems: [] }),
 
-      // Cart Total
       getCartTotal: () =>
         get().cartItems.reduce(
           (total, item) =>
@@ -103,7 +162,6 @@ const useCartStore = create(
           0,
         ),
 
-      // Total Cart Quantity
       getCartCount: () =>
         get().cartItems.reduce(
           (total, item) => total + safeQuantity(item.quantity),
@@ -112,9 +170,21 @@ const useCartStore = create(
     }),
     {
       name: "nexora-cart",
-      version: 1,
+      version: 2,
 
-      // Validate persisted Cart Data
+      migrate: (persistedState) => ({
+        ...persistedState,
+        cartItems: Array.isArray(persistedState?.cartItems)
+          ? persistedState.cartItems.map((item) => ({
+              ...item,
+              price: safePrice(item.price),
+              quantity: safeQuantity(item.quantity),
+              sku: item.sku || "",
+              stock: normalizeStock(item.stock),
+            }))
+          : [],
+      }),
+
       merge: (persistedState, currentState) => {
         const savedItems = Array.isArray(persistedState?.cartItems)
           ? persistedState.cartItems
@@ -129,6 +199,8 @@ const useCartStore = create(
               ...item,
               price: safePrice(item.price),
               quantity: safeQuantity(item.quantity),
+              sku: item.sku || "",
+              stock: normalizeStock(item.stock),
             })),
         };
       },
