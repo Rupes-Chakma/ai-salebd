@@ -601,14 +601,17 @@ function Checkout() {
               </div>
 
               <div
-                className={`flex items-center justify-between border-t pt-4 ${isDark ? "border-white/10" : "border-gray-200"}`}
+                className={`flex flex-wrap items-center justify-between gap-3 border-t pt-4 ${
+                  isDark ? "border-white/10" : "border-gray-200"
+                }`}
               >
                 <span
                   className={`text-sm font-bold sm:text-base ${headingClass}`}
                 >
                   Total Amount
                 </span>
-                <span className="text-xl font-extrabold tracking-tight text-green-500 sm:text-2xl">
+
+                <span className="break-all text-lg font-extrabold text-green-500 sm:text-2xl">
                   {formatPrice(subtotal)}
                 </span>
               </div>
@@ -822,7 +825,7 @@ function Checkout() {
             <p className={`text-[11px] font-medium ${mutedClass}`}>
               Total Amount
             </p>
-            <p className="truncate text-lg font-extrabold text-green-500">
+            <p className="break-all text-base font-extrabold text-green-500 sm:text-lg">
               {formatPrice(subtotal)}
             </p>
           </div>
@@ -831,7 +834,7 @@ function Checkout() {
             type="submit"
             form="checkout-form"
             disabled={submitDisabled}
-            className="flex min-h-12 min-w-[155px] items-center justify-center gap-2 rounded-xl bg-green-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-green-500/20 transition hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-12 shrink-0 items-center justify-center gap-1 rounded-xl bg-green-500 px-3 py-3 text-xs font-bold text-white shadow-lg shadow-green-500/20 transition hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-50 sm:gap-2 sm:px-5 sm:text-sm"
           >
             {submitButtonContent}
           </button>
