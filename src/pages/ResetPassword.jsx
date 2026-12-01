@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   LockKeyhole,
   Eye,
@@ -10,14 +10,19 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 
+import { useAuth } from "../context/AuthContext";
+
 const ResetPassword = () => {
+  const navigate = useNavigate();
+  const { updatePassword, signOut } = useAuth();
+
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (password.length < 8) {
@@ -30,13 +35,29 @@ const ResetPassword = () => {
       return;
     }
 
-    setLoading(true);
+    try {
+      setLoading(true);
 
-    // Actual password update will be connected with Supabase.
-    setTimeout(() => {
+      await updatePassword(password);
+
+      toast.success("Password updated successfully!");
+
+      try {
+        await signOut();
+      } catch (signOutError) {
+        console.error("Sign Out Error:", signOutError);
+      }
+
+      navigate("/login", { replace: true });
+    } catch (error) {
+      console.error("Password Update Error:", error);
+
+      toast.error(
+        error.message || "Unable to update password. Please try again.",
+      );
+    } finally {
       setLoading(false);
-      toast("Password reset will be available after backend integration.");
-    }, 700);
+    }
   };
 
   return (
@@ -49,6 +70,7 @@ const ResetPassword = () => {
           <div className="mb-7 text-center">
             <Link
               to="/"
+              aria-label="Go to homepage"
               className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#8B5CF6] to-[#2563EB] shadow-lg shadow-purple-500/20"
             >
               <Zap size={34} className="fill-white text-white" />
@@ -88,6 +110,7 @@ const ResetPassword = () => {
                   placeholder="Enter new password"
                   autoComplete="new-password"
                   minLength={8}
+                  maxLength={72}
                   required
                   className="w-full bg-transparent py-3.5 text-sm text-white outline-none placeholder:text-[#77718D]"
                 />
@@ -125,6 +148,8 @@ const ResetPassword = () => {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Confirm new password"
                   autoComplete="new-password"
+                  minLength={8}
+                  maxLength={72}
                   required
                   className="w-full bg-transparent py-3.5 text-sm text-white outline-none placeholder:text-[#77718D]"
                 />

@@ -3,11 +3,14 @@ import { Link } from "react-router-dom";
 import { Mail, ArrowLeft, Send, ShieldCheck, Zap, X } from "lucide-react";
 import toast from "react-hot-toast";
 
+import { useAuth } from "../context/AuthContext";
+
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
+  const { resetPassword } = useAuth();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const cleanEmail = email.trim().toLowerCase();
@@ -17,28 +20,32 @@ const ForgotPassword = () => {
       return;
     }
 
-    setLoading(true);
+    try {
+      setLoading(true);
 
-    // Password reset will be connected with Supabase later.
-    setTimeout(() => {
-      setLoading(false);
+      await resetPassword(cleanEmail);
 
-      toast("Password reset will be available after backend integration.", {
-        icon: "🔐",
-        duration: 4000,
+      toast.success("Password reset link sent! Please check your email.", {
+        duration: 5000,
       });
-    }, 700);
+    } catch (error) {
+      console.error("Password Reset Error:", error);
+
+      toast.error(
+        error.message || "Unable to send reset link. Please try again.",
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <section className="relative flex min-h-[75vh] items-center justify-center overflow-hidden px-4 py-8 sm:py-12">
-      {/* Background Effects */}
       <div className="pointer-events-none absolute left-0 top-10 h-56 w-56 rounded-full bg-[#8B5CF6]/10 blur-[100px] sm:h-64 sm:w-64" />
       <div className="pointer-events-none absolute bottom-0 right-0 h-56 w-56 rounded-full bg-[#38BDF8]/10 blur-[100px] sm:h-64 sm:w-64" />
 
       <div className="relative z-10 w-full max-w-md">
         <div className="rounded-2xl border border-white/10 bg-[#211B3B]/95 p-5 shadow-2xl backdrop-blur-xl sm:rounded-3xl sm:p-8">
-          {/* Logo */}
           <div className="mb-7 text-center">
             <Link
               to="/"
@@ -65,7 +72,6 @@ const ForgotPassword = () => {
             </p>
           </div>
 
-          {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label
@@ -103,7 +109,6 @@ const ForgotPassword = () => {
               </div>
             </div>
 
-            {/* Submit */}
             <button
               type="submit"
               disabled={loading}
@@ -123,7 +128,6 @@ const ForgotPassword = () => {
             </button>
           </form>
 
-          {/* Back to Login */}
           <Link
             to="/login"
             className="mt-6 flex min-h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-[#B99AFF] transition hover:bg-white/5 hover:text-white sm:mt-7"
@@ -132,7 +136,6 @@ const ForgotPassword = () => {
             Back to Login
           </Link>
 
-          {/* Security Notice */}
           <div className="mt-6 flex items-center justify-center gap-2 border-t border-white/10 pt-5 text-center text-xs text-[#77718D] sm:mt-7">
             <ShieldCheck size={15} className="shrink-0 text-green-400" />
             Your account security matters to us.

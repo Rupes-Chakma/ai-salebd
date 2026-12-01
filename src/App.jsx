@@ -3,21 +3,6 @@ import { Routes, Route, useLocation } from "react-router-dom";
 
 import { ThemeProvider } from "./context/ThemeContext";
 
-// Scroll to top whenever route changes
-function ScrollToTop() {
-  const { pathname, search, hash } = useLocation();
-
-  useEffect(() => {
-    window.scrollTo({
-      top: 0,
-      left: 0,
-      behavior: "instant",
-    });
-  }, [pathname, search, hash]);
-
-  return null;
-}
-
 // Customer Layout
 import MainLayout from "./components/layout/MainLayout";
 
@@ -44,11 +29,12 @@ import Terms from "./pages/Terms";
 import NotFound from "./pages/NotFound";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 
-// Product Details Component
+// Product Details
 import ProductDetails from "./components/products/ProductDetails";
 
 // Admin Layout & Pages
 import AdminLayout from "./admin/layout/AdminLayout";
+import AdminLogin from "./admin/pages/AdminLogin";
 import Dashboard from "./admin/pages/Dashboard";
 import Products from "./admin/pages/Products";
 import AddProduct from "./admin/pages/AddProduct";
@@ -57,21 +43,44 @@ import OrderDetails from "./admin/pages/OrderDetails";
 import EditProduct from "./admin/pages/EditProduct";
 import Categories from "./admin/pages/Categories";
 
+// Admin Route Protection
+import AdminRoute from "./routes/AdminRoute";
+
+// Scroll to top whenever route changes
+function ScrollToTop() {
+  const { pathname, search, hash } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: "instant",
+    });
+  }, [pathname, search, hash]);
+
+  return null;
+}
+
 function App() {
   return (
     <ThemeProvider>
       <ScrollToTop />
 
       <Routes>
-        {/* ADMIN ROUTES */}
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<Dashboard />} />
-          <Route path="products" element={<Products />} />
-          <Route path="products/add" element={<AddProduct />} />
-          <Route path="products/edit/:id" element={<EditProduct />} />
-          <Route path="orders" element={<Orders />} />
-          <Route path="orders/:orderId" element={<OrderDetails />} />
-          <Route path="categories" element={<Categories />} />
+        {/* ADMIN LOGIN - PUBLIC */}
+        <Route path="/admin/login" element={<AdminLogin />} />
+
+        {/* PROTECTED ADMIN ROUTES */}
+        <Route element={<AdminRoute />}>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="products" element={<Products />} />
+            <Route path="products/add" element={<AddProduct />} />
+            <Route path="products/edit/:id" element={<EditProduct />} />
+            <Route path="orders" element={<Orders />} />
+            <Route path="orders/:orderId" element={<OrderDetails />} />
+            <Route path="categories" element={<Categories />} />
+          </Route>
         </Route>
 
         {/* CUSTOMER ROUTES */}
@@ -181,7 +190,7 @@ function App() {
           }
         />
 
-        {/* AUTHENTICATION */}
+        {/* CUSTOMER AUTHENTICATION */}
         <Route
           path="/login"
           element={

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   UserRound,
   Mail,
+  Phone,
   LockKeyhole,
   Eye,
   EyeOff,
@@ -13,8 +14,58 @@ import {
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { useAuth } from "../context/AuthContext";
+
+const PasswordInput = ({
+  id,
+  name,
+  label,
+  placeholder,
+  show,
+  toggle,
+  value,
+  onChange,
+}) => (
+  <div>
+    <label
+      htmlFor={id}
+      className="mb-2 block text-xs font-semibold text-white sm:text-sm"
+    >
+      {label}
+    </label>
+
+    <div className="flex min-h-12 items-center gap-2 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-green-500 focus-within:ring-2 focus-within:ring-green-500/10 sm:gap-3 sm:px-4">
+      <LockKeyhole size={18} className="shrink-0 text-[#AAA3C1]" />
+
+      <input
+        id={id}
+        type={show ? "text" : "password"}
+        name={name}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        autoComplete="new-password"
+        required
+        minLength={6}
+        className="h-12 min-w-0 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#77718D]"
+      />
+
+      <button
+        type="button"
+        onClick={toggle}
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#AAA3C1] transition hover:bg-white/5 hover:text-white"
+        aria-label={show ? "Hide password" : "Show password"}
+      >
+        {show ? <EyeOff size={19} /> : <Eye size={19} />}
+      </button>
+    </div>
+  </div>
+);
 
 const Register = () => {
+  const navigate = useNavigate();
+  const { signUp, loading: authLoading } = useAuth();
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -22,18 +73,10 @@ const Register = () => {
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
+    phone: "",
     password: "",
     confirmPassword: "",
   });
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
 
   const passwordChecks = [
     {
@@ -50,11 +93,21 @@ const Register = () => {
     },
   ];
 
-  const handleSubmit = (e) => {
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const fullName = formData.fullName.trim();
     const email = formData.email.trim().toLowerCase();
+    const phone = formData.phone.trim();
 
     if (fullName.length < 2) {
       toast.error("Please enter your full name.");
@@ -66,8 +119,23 @@ const Register = () => {
       return;
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      toast.error("Please enter a valid email address.");
+      return;
+    }
+
     if (formData.password.length < 6) {
       toast.error("Password must be at least 6 characters.");
+      return;
+    }
+
+    if (!/[A-Z]/.test(formData.password)) {
+      toast.error("Password must contain an uppercase letter.");
+      return;
+    }
+
+    if (!/[0-9]/.test(formData.password)) {
+      toast.error("Password must contain at least one number.");
       return;
     }
 
@@ -76,68 +144,57 @@ const Register = () => {
       return;
     }
 
-    setLoading(true);
+    try {
+      setLoading(true);
 
-    // Supabase registration will be connected later.
-    setTimeout(() => {
-      setLoading(false);
-
-      toast("Registration will be available after backend integration.", {
-        icon: "🔐",
+      const { user: registeredUser, session } = await signUp({
+        fullName,
+        email,
+        password: formData.password,
+        phone,
       });
-    }, 700);
+
+      if (!registeredUser) {
+        throw new Error("Registration could not be completed.");
+      }
+
+      if (session) {
+        toast.success("Account created successfully!");
+        navigate("/", { replace: true });
+      } else {
+        toast.success(
+          "Account created! Please verify your email before logging in.",
+          { duration: 6000 },
+        );
+
+        navigate("/login", { replace: true });
+      }
+    } catch (error) {
+      console.error("Registration Error:", error);
+
+      if (error.message?.toLowerCase().includes("already registered")) {
+        toast.error("This email is already registered. Please login.");
+      } else {
+        toast.error(error.message || "Registration failed. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const PasswordInput = ({
-    id,
-    name,
-    label,
-    placeholder,
-    show,
-    toggle,
-    value,
-  }) => (
-    <div>
-      <label
-        htmlFor={id}
-        className="mb-2 block text-xs font-semibold text-white sm:text-sm"
-      >
-        {label}
-      </label>
-
-      <div className="flex min-h-12 items-center gap-2 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/10 sm:gap-3 sm:px-4">
-        <LockKeyhole size={18} className="shrink-0 text-[#AAA3C1]" />
-
-        <input
-          id={id}
-          type={show ? "text" : "password"}
-          name={name}
-          value={value}
-          onChange={handleChange}
-          placeholder={placeholder}
-          autoComplete="new-password"
-          required
-          minLength={6}
-          className="h-12 min-w-0 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#77718D]"
-        />
-
-        <button
-          type="button"
-          onClick={toggle}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#AAA3C1] transition hover:bg-white/5 hover:text-white active:bg-white/10"
-          aria-label={show ? "Hide password" : "Show password"}
-        >
-          {show ? <EyeOff size={19} /> : <Eye size={19} />}
-        </button>
+  if (authLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="h-9 w-9 animate-spin rounded-full border-4 border-green-500/20 border-t-green-500" />
       </div>
-    </div>
-  );
+    );
+  }
 
   return (
     <section className="relative flex min-h-[75vh] items-center justify-center overflow-hidden px-3 py-8 sm:px-4 sm:py-12">
       {/* Background Effects */}
-      <div className="pointer-events-none absolute -left-20 top-10 h-64 w-64 rounded-full bg-[#8B5CF6]/10 blur-[100px]" />
-      <div className="pointer-events-none absolute -right-20 bottom-0 h-64 w-64 rounded-full bg-[#38BDF8]/10 blur-[100px]" />
+      <div className="pointer-events-none absolute -left-20 top-10 h-64 w-64 rounded-full bg-green-500/10 blur-[100px]" />
+      <div className="pointer-events-none absolute -right-20 bottom-0 h-64 w-64 rounded-full bg-red-500/10 blur-[100px]" />
 
       <div className="relative z-10 w-full max-w-md">
         <div className="rounded-2xl border border-white/10 bg-[#211B3B]/95 p-5 shadow-2xl backdrop-blur-xl sm:rounded-3xl sm:p-8">
@@ -146,7 +203,7 @@ const Register = () => {
             <Link
               to="/"
               aria-label="AI-SaleBD Home"
-              className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#8B5CF6] to-[#2563EB] shadow-lg shadow-purple-500/20 transition hover:scale-105 sm:h-16 sm:w-16"
+              className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-green-500 to-green-700 shadow-lg shadow-green-500/20 transition hover:scale-105 sm:h-16 sm:w-16"
             >
               <Zap size={31} className="fill-white text-white sm:size-[34px]" />
             </Link>
@@ -160,7 +217,7 @@ const Register = () => {
             </p>
           </div>
 
-          {/* Form */}
+          {/* Registration Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Full Name */}
             <div>
@@ -171,7 +228,7 @@ const Register = () => {
                 Full Name
               </label>
 
-              <div className="flex min-h-12 items-center gap-3 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/10 sm:px-4">
+              <div className="flex min-h-12 items-center gap-3 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-green-500 focus-within:ring-2 focus-within:ring-green-500/10 sm:px-4">
                 <UserRound size={18} className="shrink-0 text-[#AAA3C1]" />
 
                 <input
@@ -199,7 +256,7 @@ const Register = () => {
                 Email Address
               </label>
 
-              <div className="flex min-h-12 items-center gap-3 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/10 sm:px-4">
+              <div className="flex min-h-12 items-center gap-3 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-green-500 focus-within:ring-2 focus-within:ring-green-500/10 sm:px-4">
                 <Mail size={18} className="shrink-0 text-[#AAA3C1]" />
 
                 <input
@@ -217,6 +274,35 @@ const Register = () => {
               </div>
             </div>
 
+            {/* Phone */}
+            <div>
+              <label
+                htmlFor="register-phone"
+                className="mb-2 block text-xs font-semibold text-white sm:text-sm"
+              >
+                Phone Number
+                <span className="ml-1 font-normal text-[#77718D]">
+                  (Optional)
+                </span>
+              </label>
+
+              <div className="flex min-h-12 items-center gap-3 rounded-xl border border-white/10 bg-[#11101C] px-3.5 transition focus-within:border-green-500 focus-within:ring-2 focus-within:ring-green-500/10 sm:px-4">
+                <Phone size={18} className="shrink-0 text-[#AAA3C1]" />
+
+                <input
+                  id="register-phone"
+                  type="tel"
+                  name="phone"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  placeholder="01XXXXXXXXX"
+                  autoComplete="tel"
+                  maxLength={20}
+                  className="h-12 min-w-0 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#77718D]"
+                />
+              </div>
+            </div>
+
             {/* Password */}
             <PasswordInput
               id="register-password"
@@ -226,6 +312,7 @@ const Register = () => {
               show={showPassword}
               toggle={() => setShowPassword((prev) => !prev)}
               value={formData.password}
+              onChange={handleChange}
             />
 
             {/* Password Strength */}
@@ -269,6 +356,7 @@ const Register = () => {
               show={showConfirmPassword}
               toggle={() => setShowConfirmPassword((prev) => !prev)}
               value={formData.confirmPassword}
+              onChange={handleChange}
             />
 
             {/* Password Match */}
@@ -299,7 +387,7 @@ const Register = () => {
             <button
               type="submit"
               disabled={loading}
-              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#2563EB] px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-500/10 transition hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-green-600 to-green-500 px-4 py-3.5 text-sm font-bold text-white shadow-lg shadow-green-500/10 transition hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>
@@ -321,7 +409,7 @@ const Register = () => {
               Already have an account?{" "}
               <Link
                 to="/login"
-                className="font-bold text-[#B99AFF] transition hover:text-white"
+                className="font-bold text-green-400 transition hover:text-white"
               >
                 Login
               </Link>
