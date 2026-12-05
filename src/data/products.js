@@ -397,7 +397,7 @@ const products = [
     slug: "adobe-photoshop",
     showOnSlider: false,
     description: "Professional image editing and graphic design software.",
-    variants: [{ name: "Default", price: 499, stock: 0, sku: "SFT-01" }],
+    variants: [{ name: "Default", price: 499, stock: 10, sku: "SFT-01" }],
   },
   {
     id: 1795100000024,
