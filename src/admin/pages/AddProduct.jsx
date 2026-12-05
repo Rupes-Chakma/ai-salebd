@@ -45,6 +45,20 @@ const createSlug = (value) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+const parseStock = (value) => {
+  if (value === "" || value === null || value === undefined) {
+    return null;
+  }
+
+  const stock = Number(value);
+
+  if (!Number.isInteger(stock) || stock < 0) {
+    return undefined;
+  }
+
+  return stock;
+};
+
 function AddProduct() {
   const navigate = useNavigate();
 
@@ -88,6 +102,7 @@ function AddProduct() {
     }));
   };
 
+  // Update a specific variant
   const handleVariantChange = (index, field, value) => {
     setForm((prev) => ({
       ...prev,
@@ -97,6 +112,7 @@ function AddProduct() {
     }));
   };
 
+  // Add new package
   const addVariant = () => {
     setForm((prev) => ({
       ...prev,
@@ -104,6 +120,7 @@ function AddProduct() {
     }));
   };
 
+  // Remove package
   const removeVariant = (index) => {
     setForm((prev) => ({
       ...prev,
@@ -116,13 +133,15 @@ function AddProduct() {
 
     if (isSaving) return;
 
+    // Basic validation
     if (!form.name.trim() || !form.category || form.price === "") {
       toast.error("Please fill in Product Name, Category and Price");
       return;
     }
 
     const productPrice = Number(form.price);
-    const oldPrice = form.oldPrice === "" ? null : Number(form.oldPrice);
+
+    const oldPrice = form.oldPrice.trim() === "" ? null : Number(form.oldPrice);
 
     if (!Number.isFinite(productPrice) || productPrice < 0) {
       toast.error("Please enter a valid Product Price");
@@ -134,16 +153,16 @@ function AddProduct() {
       return;
     }
 
-    const productStock = form.stock.trim() === "" ? null : Number(form.stock);
+    // Validate default product stock
+    const productStock =
+      form.productType === "default" ? parseStock(form.stock.trim()) : null;
 
-    if (
-      productStock !== null &&
-      (!Number.isInteger(productStock) || productStock < 0)
-    ) {
+    if (productStock === undefined) {
       toast.error("Product Stock must be a non-negative whole number");
       return;
     }
 
+    // Validate selected category
     const selectedCategory = activeCategories.find(
       (category) => category.name === form.category,
     );
@@ -153,7 +172,7 @@ function AddProduct() {
       return;
     }
 
-    // Validate variants only when Variant Product is selected
+    // Validate variants
     const validVariants = [];
 
     if (form.productType === "variant") {
@@ -165,27 +184,22 @@ function AddProduct() {
       for (let index = 0; index < form.variants.length; index += 1) {
         const variant = form.variants[index];
 
-        const hasName = variant.name.trim() !== "";
-        const hasPrice = variant.price !== "";
+        const variantName = variant.name.trim();
 
-        if (!hasName || !hasPrice) {
+        if (!variantName || variant.price === "") {
           toast.error(`Package ${index + 1}: Name and Price are required`);
           return;
         }
 
         const variantPrice = Number(variant.price);
-        const variantStock =
-          variant.stock.trim() === "" ? null : Number(variant.stock);
+        const variantStock = parseStock(variant.stock.trim());
 
         if (!Number.isFinite(variantPrice) || variantPrice < 0) {
           toast.error(`Package ${index + 1}: Invalid price`);
           return;
         }
 
-        if (
-          variantStock !== null &&
-          (!Number.isInteger(variantStock) || variantStock < 0)
-        ) {
+        if (variantStock === undefined) {
           toast.error(
             `Package ${index + 1}: Stock must be a non-negative whole number`,
           );
@@ -193,14 +207,15 @@ function AddProduct() {
         }
 
         validVariants.push({
-          name: variant.name.trim(),
+          name: variantName,
           price: variantPrice,
-          ...(variantStock !== null && { stock: variantStock }),
+          stock: variantStock,
           sku: variant.sku.trim(),
         });
       }
     }
 
+    // Generate URL slug
     const slug = createSlug(form.name);
 
     if (!slug) {
@@ -208,24 +223,35 @@ function AddProduct() {
       return;
     }
 
+    // Prepare product data
     const newProduct = {
       ...form,
+
       name: form.name.trim(),
       category: selectedCategory.name,
       brand: form.brand.trim(),
       image: form.image.trim(),
       description: form.description.trim(),
+
       slug,
       price: productPrice,
       oldPrice,
-      ...(productStock !== null && { stock: productStock }),
-      sku: form.sku.trim(),
+
+      // Default product uses its own stock.
+      // Variant product uses individual package stock.
+      stock: productStock,
+
+      sku: form.productType === "default" ? form.sku.trim() : "",
+
       variants: form.productType === "variant" ? validVariants : [],
+
       path: `/category/${
         selectedCategory.slug || createSlug(selectedCategory.name)
       }`,
+
       status: form.status,
       deliveryType: form.deliveryType,
+      productType: form.productType,
     };
 
     try {
@@ -234,10 +260,13 @@ function AddProduct() {
       addProduct(newProduct);
 
       toast.success("Product added successfully!");
+
       navigate("/admin/products");
     } catch (error) {
       console.error("Add Product Error:", error);
+
       toast.error("Failed to add product");
+
       setIsSaving(false);
     }
   };
@@ -365,6 +394,7 @@ function AddProduct() {
                   <p className="text-sm font-semibold text-white">
                     {form.name || "Product Image"}
                   </p>
+
                   <p className="mt-1 break-all text-xs text-[#AAA3C1]">
                     {form.image}
                   </p>
@@ -595,6 +625,7 @@ function AddProduct() {
                         }
                         placeholder="1 Month"
                         className={inputClass}
+                        required
                       />
                     </label>
 
@@ -614,6 +645,7 @@ function AddProduct() {
                         }
                         placeholder="350"
                         className={inputClass}
+                        required
                       />
                     </label>
 
@@ -635,7 +667,7 @@ function AddProduct() {
                         className={inputClass}
                       />
                       <span className="mt-1 block text-xs text-[#817995]">
-                        Empty = Unlimited
+                        Empty = Unlimited. 0 = Out of Stock.
                       </span>
                     </label>
 

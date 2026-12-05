@@ -11,22 +11,116 @@ import {
   Boxes,
 } from "lucide-react";
 import toast from "react-hot-toast";
+
 import useProductStore from "../../store/useProductStore";
+
+// ========================================
+// Helpers
+// ========================================
 
 const getCategoryName = (category) => {
   if (typeof category === "string") return category;
+
   return category?.name || category?.title || "Uncategorized";
 };
 
+const normalizeStock = (value) => {
+  if (value === "" || value === null || value === undefined) {
+    return null;
+  }
+
+  const stock = Number(value);
+
+  return Number.isInteger(stock) && stock >= 0 ? stock : null;
+};
+
+// ========================================
+// Get Product Stock Information
+// ========================================
+
+const getStockInfo = (product) => {
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+
+  const isVariantProduct =
+    product.productType === "variant" || variants.length > 0;
+
+  // Multiple Package Product
+  if (isVariantProduct) {
+    if (variants.length === 0) {
+      return {
+        type: "variant",
+        variantCount: 0,
+        totalStock: 0,
+        stockLabel: "No Packages",
+        stockStatus: "unavailable",
+        isUnlimited: false,
+        breakdown: [],
+      };
+    }
+
+    const normalizedVariants = variants.map((variant) => ({
+      ...variant,
+      stock: normalizeStock(variant.stock),
+    }));
+
+    const hasUnlimitedVariant = normalizedVariants.some(
+      (variant) => variant.stock === null,
+    );
+
+    const totalStock = hasUnlimitedVariant
+      ? null
+      : normalizedVariants.reduce((total, variant) => total + variant.stock, 0);
+
+    const allOutOfStock = !hasUnlimitedVariant && totalStock === 0;
+
+    return {
+      type: "variant",
+      variantCount: normalizedVariants.length,
+      totalStock,
+      stockLabel: hasUnlimitedVariant ? "Unlimited" : String(totalStock),
+      stockStatus: allOutOfStock ? "out" : "available",
+      isUnlimited: hasUnlimitedVariant,
+      breakdown: normalizedVariants.map((variant) => ({
+        name: variant.name || "Unnamed Package",
+        stock: variant.stock === null ? "Unlimited" : variant.stock,
+      })),
+    };
+  }
+
+  // Default Product
+  const stock = normalizeStock(product.stock);
+
+  return {
+    type: "default",
+    variantCount: 0,
+    totalStock: stock,
+    stockLabel: stock === null ? "Unlimited" : String(stock),
+    stockStatus: stock === 0 ? "out" : "available",
+    isUnlimited: stock === null,
+    breakdown: [],
+  };
+};
+
+// ========================================
+// Component
+// ========================================
+
 function Products() {
   const products = useProductStore((state) => state.products);
+
   const deleteProduct = useProductStore((state) => state.deleteProduct);
+
   const toggleProductStatus = useProductStore(
     (state) => state.toggleProductStatus,
   );
 
   const safeProducts = Array.isArray(products) ? products : [];
+
   const [search, setSearch] = useState("");
+
+  // ========================================
+  // Search Products
+  // ========================================
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -40,6 +134,12 @@ function Products() {
         getCategoryName(product.category),
         product.description,
         product.slug,
+        product.sku,
+        ...(Array.isArray(product.variants)
+          ? product.variants.map(
+              (variant) => `${variant.name || ""} ${variant.sku || ""}`,
+            )
+          : []),
       ]
         .filter(Boolean)
         .join(" ")
@@ -49,24 +149,9 @@ function Products() {
     });
   }, [safeProducts, search]);
 
-  const getStockInfo = (product) => {
-    if (Array.isArray(product.variants) && product.variants.length > 0) {
-      const totalStock = product.variants.reduce(
-        (total, variant) => total + Math.max(0, Number(variant.stock) || 0),
-        0,
-      );
-
-      return {
-        variantCount: product.variants.length,
-        totalStock,
-      };
-    }
-
-    return {
-      variantCount: 0,
-      totalStock: Math.max(0, Number(product.stock) || 0),
-    };
-  };
+  // ========================================
+  // Delete Product
+  // ========================================
 
   const handleDelete = (id) => {
     const confirmed = window.confirm(
@@ -76,15 +161,59 @@ function Products() {
     if (!confirmed) return;
 
     deleteProduct(id);
+
     toast.success("Product deleted successfully");
   };
 
+  // ========================================
+  // Toggle Product Status
+  // ========================================
+
   const handleToggleStatus = (product) => {
     toggleProductStatus(product.id);
+
     toast.success(
       product.status === "Active" ? "Product deactivated" : "Product activated",
     );
   };
+
+  // ========================================
+  // Stock Display
+  // ========================================
+
+  const renderStock = (stockInfo) => {
+    if (stockInfo.stockStatus === "unavailable") {
+      return <span className="font-semibold text-red-400">No Packages</span>;
+    }
+
+    if (stockInfo.stockStatus === "out") {
+      return (
+        <span className="inline-flex items-center gap-2 font-semibold text-red-400">
+          <Boxes size={16} />0 - Out of Stock
+        </span>
+      );
+    }
+
+    if (stockInfo.isUnlimited) {
+      return (
+        <span className="inline-flex items-center gap-2 font-semibold text-blue-400">
+          <Boxes size={16} />
+          Unlimited
+        </span>
+      );
+    }
+
+    return (
+      <span className="inline-flex items-center gap-2 font-semibold text-green-400">
+        <Boxes size={16} />
+        {stockInfo.totalStock} Available
+      </span>
+    );
+  };
+
+  // ========================================
+  // Render
+  // ========================================
 
   return (
     <div className="space-y-6">
@@ -92,6 +221,7 @@ function Products() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold">Products</h1>
+
           <p className="mt-1 text-sm text-[#AAA3C1]">
             Manage your AI-SaleBD marketplace products.
           </p>
@@ -99,7 +229,7 @@ function Products() {
 
         <Link
           to="/admin/products/add"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-blue-500 px-5 py-3 text-sm font-semibold transition hover:opacity-90"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-green-500"
         >
           <Plus size={18} />
           Add New Product
@@ -114,7 +244,7 @@ function Products() {
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by product, category or brand..."
+          placeholder="Search by product, category, brand or SKU..."
           aria-label="Search products"
           className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-[#AAA3C1]"
         />
@@ -123,19 +253,20 @@ function Products() {
       {/* Product Count */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[#AAA3C1]">
         <span>Total Products: {safeProducts.length}</span>
+
         <span>Showing: {filteredProducts.length}</span>
       </div>
 
       {/* Product Table */}
       <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#211B3B]">
-        <table className="w-full min-w-[900px] text-left text-sm">
+        <table className="w-full min-w-[950px] text-left text-sm">
           <thead className="border-b border-white/10 bg-white/5 text-[#AAA3C1]">
             <tr>
               <th className="px-5 py-4">Product</th>
               <th className="px-5 py-4">Category</th>
               <th className="px-5 py-4">Price</th>
-              <th className="px-5 py-4">Variants</th>
-              <th className="px-5 py-4">Total Stock</th>
+              <th className="px-5 py-4">Packages</th>
+              <th className="px-5 py-4">Stock</th>
               <th className="px-5 py-4">Status</th>
               <th className="px-5 py-4 text-right">Actions</th>
             </tr>
@@ -144,12 +275,13 @@ function Products() {
           <tbody>
             {filteredProducts.map((product) => {
               const stockInfo = getStockInfo(product);
+
               const isActive = product.status !== "Inactive";
 
               return (
                 <tr
                   key={product.id}
-                  className="border-b border-white/5 last:border-0"
+                  className="border-b border-white/5 last:border-0 hover:bg-white/[0.02]"
                 >
                   {/* Product */}
                   <td className="px-5 py-4">
@@ -171,6 +303,7 @@ function Products() {
                         <p className="font-medium">
                           {product.name || "Unnamed Product"}
                         </p>
+
                         {product.brand && (
                           <p className="mt-1 text-xs text-[#AAA3C1]">
                             {product.brand}
@@ -190,29 +323,33 @@ function Products() {
                     ৳{Number(product.price) || 0}
                   </td>
 
-                  {/* Variants */}
+                  {/* Packages */}
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-2 text-[#AAA3C1]">
                       <Layers size={16} />
-                      {stockInfo.variantCount > 0
-                        ? stockInfo.variantCount
-                        : "No variants"}
+
+                      {stockInfo.type === "variant"
+                        ? `${stockInfo.variantCount} Packages`
+                        : "Default"}
                     </div>
+
+                    {stockInfo.type === "variant" &&
+                      stockInfo.breakdown.length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          {stockInfo.breakdown.map((variant, index) => (
+                            <p
+                              key={`${product.id}-${index}`}
+                              className="text-xs text-[#817995]"
+                            >
+                              {variant.name}: {variant.stock}
+                            </p>
+                          ))}
+                        </div>
+                      )}
                   </td>
 
                   {/* Stock */}
-                  <td className="px-5 py-4">
-                    <div
-                      className={`flex items-center gap-2 font-semibold ${
-                        stockInfo.totalStock > 0
-                          ? "text-green-400"
-                          : "text-red-400"
-                      }`}
-                    >
-                      <Boxes size={16} />
-                      {stockInfo.totalStock}
-                    </div>
-                  </td>
+                  <td className="px-5 py-4">{renderStock(stockInfo)}</td>
 
                   {/* Status */}
                   <td className="px-5 py-4">

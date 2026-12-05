@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 
 const MAX_QUANTITY = 99;
 
+// Safely normalize quantity
 const safeQuantity = (value) => {
   const quantity = Number(value);
 
@@ -11,13 +12,16 @@ const safeQuantity = (value) => {
   return Math.max(1, Math.min(MAX_QUANTITY, Math.floor(quantity)));
 };
 
+// Safely normalize price
 const safePrice = (value) => {
   const price = Number(value);
 
   return Number.isFinite(price) && price >= 0 ? price : 0;
 };
 
-// null means unlimited stock. Zero means out of stock.
+// null means unlimited stock.
+// 0 means out of stock.
+// Positive integer means available stock.
 const normalizeStock = (value) => {
   if (value === "" || value === null || value === undefined) {
     return null;
@@ -28,35 +32,69 @@ const normalizeStock = (value) => {
   return Number.isInteger(stock) && stock >= 0 ? stock : null;
 };
 
-const getStockLimit = (variant, product) =>
-  normalizeStock(variant?.stock ?? product?.stock);
+// Important:
+// If variant explicitly has stock: null,
+// it means unlimited stock.
+// Only fall back to product stock when
+// the variant does not have its own stock property.
+const getStockLimit = (variant, product) => {
+  if (variant && Object.prototype.hasOwnProperty.call(variant, "stock")) {
+    return normalizeStock(variant.stock);
+  }
+
+  return normalizeStock(product?.stock);
+};
+
+// Create unique cart item ID
+const createCartId = (productId, variantId) => `${productId}-${variantId}`;
 
 const useCartStore = create(
   persist(
     (set, get) => ({
       cartItems: [],
 
+      // Add product to cart
       addToCart: (product, variant, quantity = 1) => {
         if (!product?.id) {
-          return { ok: false, reason: "invalid-product" };
+          return {
+            ok: false,
+            reason: "invalid-product",
+          };
         }
 
         if (product.status && product.status !== "Active") {
-          return { ok: false, reason: "unavailable" };
+          return {
+            ok: false,
+            reason: "unavailable",
+          };
         }
 
         const productId = String(product.id);
+
         const variantId = String(variant?.id ?? variant?.name ?? "default");
+
+        const cartId = createCartId(productId, variantId);
+
         const requestedQuantity = safeQuantity(quantity);
+
         const price = safePrice(variant?.price ?? product.price);
+
         const stock = getStockLimit(variant, product);
 
+        // Validate variant
         if (variant && !variant.name) {
-          return { ok: false, reason: "invalid-variant" };
+          return {
+            ok: false,
+            reason: "invalid-variant",
+          };
         }
 
+        // Check stock availability
         if (stock === 0) {
-          return { ok: false, reason: "out-of-stock" };
+          return {
+            ok: false,
+            reason: "out-of-stock",
+          };
         }
 
         const existingItem = get().cartItems.find(
@@ -65,10 +103,21 @@ const useCartStore = create(
             String(item.variantId) === variantId,
         );
 
-        const nextQuantity = existingItem
-          ? safeQuantity(existingItem.quantity) + requestedQuantity
-          : requestedQuantity;
+        const currentQuantity = existingItem
+          ? safeQuantity(existingItem.quantity)
+          : 0;
 
+        const nextQuantity = currentQuantity + requestedQuantity;
+
+        // Maximum cart quantity
+        if (nextQuantity > MAX_QUANTITY) {
+          return {
+            ok: false,
+            reason: "max-quantity",
+          };
+        }
+
+        // Stock validation
         if (stock !== null && nextQuantity > stock) {
           return {
             ok: false,
@@ -77,34 +126,45 @@ const useCartStore = create(
           };
         }
 
-        if (nextQuantity > MAX_QUANTITY) {
-          return { ok: false, reason: "max-quantity" };
-        }
-
+        // Update existing cart item
         if (existingItem) {
           set((state) => ({
             cartItems: state.cartItems.map((item) =>
               item.cartId === existingItem.cartId
-                ? { ...item, quantity: nextQuantity }
+                ? {
+                    ...item,
+                    quantity: nextQuantity,
+
+                    // Refresh stock and price snapshot
+                    stock,
+                    price,
+                  }
                 : item,
             ),
           }));
 
-          return { ok: true };
+          return {
+            ok: true,
+          };
         }
 
+        // Add new cart item
         set((state) => ({
           cartItems: [
             ...state.cartItems,
             {
-              cartId: `${productId}-${variantId}`,
+              cartId,
               productId,
               variantId,
+
               name: product.name || "Product",
               category: product.category || "",
               image: product.image || "",
+
               variantName: variant?.name || "Default",
-              sku: variant?.sku || "",
+
+              sku: variant?.sku || product.sku || "",
+
               stock,
               price,
               quantity: requestedQuantity,
@@ -112,26 +172,39 @@ const useCartStore = create(
           ],
         }));
 
-        return { ok: true };
+        return {
+          ok: true,
+        };
       },
 
+      // Remove cart item
       removeFromCart: (cartId) =>
         set((state) => ({
           cartItems: state.cartItems.filter((item) => item.cartId !== cartId),
         })),
 
+      // Update cart quantity
       updateQuantity: (cartId, quantity) => {
         const requestedQuantity = safeQuantity(quantity);
+
         const item = get().cartItems.find(
           (current) => current.cartId === cartId,
         );
 
-        if (!item) return { ok: false, reason: "item-not-found" };
+        if (!item) {
+          return {
+            ok: false,
+            reason: "item-not-found",
+          };
+        }
 
         const stock = normalizeStock(item.stock);
 
         if (stock === 0) {
-          return { ok: false, reason: "out-of-stock" };
+          return {
+            ok: false,
+            reason: "out-of-stock",
+          };
         }
 
         if (stock !== null && requestedQuantity > stock) {
@@ -145,16 +218,26 @@ const useCartStore = create(
         set((state) => ({
           cartItems: state.cartItems.map((current) =>
             current.cartId === cartId
-              ? { ...current, quantity: requestedQuantity }
+              ? {
+                  ...current,
+                  quantity: requestedQuantity,
+                }
               : current,
           ),
         }));
 
-        return { ok: true };
+        return {
+          ok: true,
+        };
       },
 
-      clearCart: () => set({ cartItems: [] }),
+      // Clear cart
+      clearCart: () =>
+        set({
+          cartItems: [],
+        }),
 
+      // Get cart subtotal
       getCartTotal: () =>
         get().cartItems.reduce(
           (total, item) =>
@@ -162,29 +245,40 @@ const useCartStore = create(
           0,
         ),
 
+      // Get total cart item quantity
       getCartCount: () =>
         get().cartItems.reduce(
           (total, item) => total + safeQuantity(item.quantity),
           0,
         ),
     }),
+
     {
+      // IMPORTANT: Keep existing LocalStorage key
       name: "nexora-cart",
+
       version: 2,
 
+      // Migrate existing cart data
       migrate: (persistedState) => ({
         ...persistedState,
+
         cartItems: Array.isArray(persistedState?.cartItems)
           ? persistedState.cartItems.map((item) => ({
               ...item,
+
               price: safePrice(item.price),
+
               quantity: safeQuantity(item.quantity),
+
               sku: item.sku || "",
+
               stock: normalizeStock(item.stock),
             }))
           : [],
       }),
 
+      // Safely merge persisted cart data
       merge: (persistedState, currentState) => {
         const savedItems = Array.isArray(persistedState?.cartItems)
           ? persistedState.cartItems
@@ -193,13 +287,18 @@ const useCartStore = create(
         return {
           ...currentState,
           ...persistedState,
+
           cartItems: savedItems
             .filter((item) => item?.productId && item?.cartId)
             .map((item) => ({
               ...item,
+
               price: safePrice(item.price),
+
               quantity: safeQuantity(item.quantity),
+
               sku: item.sku || "",
+
               stock: normalizeStock(item.stock),
             })),
         };

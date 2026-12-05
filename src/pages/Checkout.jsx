@@ -40,6 +40,15 @@ const normalizePhone = (value) => {
 
 const isValidPhone = (value) => /^01[3-9]\d{8}$/.test(normalizePhone(value));
 
+// Explicit null means Unlimited.
+const getCurrentStock = (variant, product) => {
+  if (variant && Object.prototype.hasOwnProperty.call(variant, "stock")) {
+    return variant.stock;
+  }
+
+  return product?.stock;
+};
+
 function Checkout() {
   const { isDark } = useTheme();
 
@@ -79,6 +88,7 @@ function Checkout() {
     ? "bg-green-500/10 text-green-400"
     : "bg-green-50 text-green-700";
 
+  // Validate cart items against current products and stock.
   const validatedItems = useMemo(() => {
     return safeCartItems.map((item) => {
       const product = safeProducts.find(
@@ -134,7 +144,7 @@ function Checkout() {
         };
       }
 
-      const stockValue = currentVariant ? currentVariant.stock : product.stock;
+      const stockValue = getCurrentStock(currentVariant, product);
       const stock = Number(stockValue);
 
       const hasStockLimit =
@@ -178,6 +188,7 @@ function Checkout() {
   }, [safeCartItems, safeProducts]);
 
   const unavailableItems = validatedItems.filter((item) => item.issue !== null);
+
   const hasUnavailableItems = unavailableItems.length > 0;
 
   const subtotal = validatedItems.reduce((sum, item) => {
@@ -185,20 +196,7 @@ function Checkout() {
     return sum + item.currentPrice * item.quantity;
   }, 0);
 
-  const handleCopyPaymentNumber = async () => {
-    if (!selectedPaymentMethod?.number) {
-      toast.error("Payment number is not available.");
-      return;
-    }
-
-    try {
-      await navigator.clipboard.writeText(selectedPaymentMethod.number);
-      toast.success("Payment number copied!");
-    } catch {
-      toast.error("Could not copy number. Please copy it manually.");
-    }
-  };
-
+  // WhatsApp message is prepared from the confirmed order.
   const whatsappMessage = useMemo(() => {
     if (!confirmedOrder) return "";
 
@@ -245,18 +243,33 @@ function Checkout() {
     )}`;
   }, [whatsappMessage]);
 
-  // Open WhatsApp directly in the current tab.
+  // WhatsApp opens ONLY after the customer clicks the button.
   const openWhatsApp = () => {
     if (!whatsappUrl) {
       toast.error("WhatsApp order details are not available.");
       return;
     }
 
-    // On supported devices, WhatsApp may open its installed app.
-    // Otherwise, WhatsApp Web/browser fallback may open.
-    window.location.assign(whatsappUrl);
+    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
   };
 
+  const handleCopyPaymentNumber = async () => {
+    if (!selectedPaymentMethod?.number) {
+      toast.error("Payment number is not available.");
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(selectedPaymentMethod.number);
+
+      toast.success("Payment number copied!");
+    } catch {
+      toast.error("Could not copy number. Please copy it manually.");
+    }
+  };
+
+  // Place Order: save the order and show confirmation.
+  // Do NOT open WhatsApp from this function.
   const handleWhatsAppCheckout = async (e) => {
     e.preventDefault();
 
@@ -267,6 +280,7 @@ function Checkout() {
       return;
     }
 
+    // Re-check latest products and stock.
     const currentProducts = useProductStore.getState().products || [];
 
     const latestIssues = safeCartItems.some((item) => {
@@ -279,6 +293,7 @@ function Checkout() {
       }
 
       const variants = Array.isArray(product.variants) ? product.variants : [];
+
       let variant = null;
 
       if (variants.length > 0) {
@@ -295,7 +310,7 @@ function Checkout() {
 
       if (!Number.isFinite(price) || price < 0) return true;
 
-      const stockValue = variant ? variant.stock : product.stock;
+      const stockValue = getCurrentStock(variant, product);
       const stock = Number(stockValue);
 
       const hasStockLimit =
@@ -306,7 +321,9 @@ function Checkout() {
 
       if (hasStockLimit && stock <= 0) return true;
 
-      if (hasStockLimit && stock < safeQuantity(item.quantity)) return true;
+      if (hasStockLimit && stock < safeQuantity(item.quantity)) {
+        return true;
+      }
 
       return false;
     });
@@ -362,20 +379,26 @@ function Checkout() {
         createdAt: new Date().toISOString(),
       };
 
+      // Read existing orders safely.
       const existingOrders = (() => {
         try {
           const saved = JSON.parse(localStorage.getItem(ORDER_KEY) || "[]");
+
           return Array.isArray(saved) ? saved : [];
         } catch {
           return [];
         }
       })();
 
+      // Save order in LocalStorage.
       localStorage.setItem(
         ORDER_KEY,
         JSON.stringify([order, ...existingOrders]),
       );
 
+      // IMPORTANT:
+      // No window.open() here.
+      // First show the confirmation modal.
       setConfirmedOrder(order);
 
       toast.success("Order placed successfully!");
@@ -390,6 +413,7 @@ function Checkout() {
     }
   };
 
+  // Empty cart screen.
   if (safeCartItems.length === 0 && !confirmedOrder) {
     return (
       <section className="min-h-screen px-4 py-16">
@@ -507,6 +531,7 @@ function Checkout() {
                 >
                   Order Summary
                 </h2>
+
                 <p className={`mt-0.5 text-xs ${mutedClass}`}>
                   Review your order details
                 </p>
@@ -584,7 +609,9 @@ function Checkout() {
             </div>
 
             <div
-              className={`my-5 border-t ${isDark ? "border-white/10" : "border-gray-200"}`}
+              className={`my-5 border-t ${
+                isDark ? "border-white/10" : "border-gray-200"
+              }`}
             />
 
             <div className="space-y-3">
@@ -632,6 +659,7 @@ function Checkout() {
                 size={17}
                 className="mt-0.5 shrink-0 text-green-500"
               />
+
               <p className={`text-xs leading-5 ${mutedClass}`}>
                 Your payment details will be used only to process and verify
                 your order. Payment verification is completed manually.
@@ -663,6 +691,7 @@ function Checkout() {
                   >
                     Mobile Banking Payment
                   </h2>
+
                   <p className={`mt-0.5 text-xs ${mutedClass}`}>
                     Choose your payment method
                   </p>
@@ -683,6 +712,7 @@ function Checkout() {
                     }`}
                   >
                     {method.name}
+
                     {paymentMethod === method.id && (
                       <CheckCircle2 size={16} className="mt-2 text-green-500" />
                     )}
@@ -703,6 +733,7 @@ function Checkout() {
                       >
                         {selectedPaymentMethod.number}
                       </p>
+
                       <p className="mt-1 text-xs text-green-500">
                         {selectedPaymentMethod.name}{" "}
                         {selectedPaymentMethod.type || "Personal"}
@@ -723,6 +754,7 @@ function Checkout() {
                     <p className={`text-xs font-semibold ${headingClass}`}>
                       Payment Instructions
                     </p>
+
                     <ol
                       className={`mt-2 list-inside list-decimal space-y-1.5 text-xs leading-5 ${mutedClass}`}
                     >
@@ -746,6 +778,7 @@ function Checkout() {
                   >
                     Sender Mobile Number <span className="text-red-500">*</span>
                   </label>
+
                   <input
                     type="tel"
                     value={senderNumber}
@@ -757,6 +790,7 @@ function Checkout() {
                     placeholder="01XXXXXXXXX"
                     maxLength={13}
                     inputMode="numeric"
+                    autoComplete="tel"
                     required
                     className={`min-h-12 w-full rounded-xl border px-4 py-3 text-[15px] outline-none transition ${inputClass}`}
                   />
@@ -769,6 +803,7 @@ function Checkout() {
                     Transaction ID (TrxID){" "}
                     <span className="text-red-500">*</span>
                   </label>
+
                   <input
                     type="text"
                     value={transactionId}
@@ -796,10 +831,12 @@ function Checkout() {
                   size={20}
                   className="mt-0.5 shrink-0 text-amber-500"
                 />
+
                 <div>
                   <p className="text-sm font-semibold text-amber-500">
                     Payment Verification Required
                   </p>
+
                   <p className={`mt-2 text-xs leading-6 ${mutedClass}`}>
                     Your payment will be verified manually by our team. Your
                     order will remain pending until payment is confirmed. Never
@@ -825,6 +862,7 @@ function Checkout() {
             <p className={`text-[11px] font-medium ${mutedClass}`}>
               Total Amount
             </p>
+
             <p className="break-all text-base font-extrabold text-green-500 sm:text-lg">
               {formatPrice(subtotal)}
             </p>
@@ -841,7 +879,7 @@ function Checkout() {
         </div>
       </div>
 
-      {/* Animated Order Confirmation Modal */}
+      {/* Order Confirmation Modal */}
       {confirmedOrder && (
         <div className="asbd-confirm-backdrop fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/75 px-4 py-5 backdrop-blur-sm">
           <style>{`
@@ -912,6 +950,7 @@ function Checkout() {
             <div className="mx-5 rounded-2xl border border-green-500/20 bg-green-500/5 p-4">
               <div className="flex items-center justify-between gap-3">
                 <span className={`text-xs ${mutedClass}`}>Order ID</span>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -937,6 +976,7 @@ function Checkout() {
 
               <div className="flex items-center justify-between gap-3">
                 <span className={`text-xs ${mutedClass}`}>Total Amount</span>
+
                 <span className="text-lg font-extrabold text-green-500">
                   {formatPrice(confirmedOrder.total)}
                 </span>
@@ -944,6 +984,7 @@ function Checkout() {
 
               <div className="mt-4 flex items-center justify-between gap-3">
                 <span className={`text-xs ${mutedClass}`}>Payment Status</span>
+
                 <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-500">
                   Verification Pending
                 </span>
@@ -960,6 +1001,7 @@ function Checkout() {
                   <h3 className={`text-sm font-bold ${headingClass}`}>
                     Confirm via WhatsApp
                   </h3>
+
                   <p className={`mt-1 text-xs leading-5 ${mutedClass}`}>
                     Your order details are ready. Continue to WhatsApp and press
                     Send to share your order with us.

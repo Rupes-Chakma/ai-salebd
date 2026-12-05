@@ -50,6 +50,30 @@ const createSlug = (value) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+const getStockInputValue = (stock) => {
+  if (stock === null || stock === undefined || stock === "") {
+    return "";
+  }
+
+  return stock;
+};
+
+const parseStock = (value) => {
+  const normalizedValue = String(value ?? "").trim();
+
+  if (normalizedValue === "") {
+    return null;
+  }
+
+  const stock = Number(normalizedValue);
+
+  if (!Number.isInteger(stock) || stock < 0) {
+    return undefined;
+  }
+
+  return stock;
+};
+
 function EditProduct() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -75,7 +99,7 @@ function EditProduct() {
       ? product.variants
       : [];
 
-    // Support old products that don't have productType saved
+    // Support old products without productType
     const productType =
       product.productType === "variant" ||
       (!product.productType && existingVariants.length > 0)
@@ -90,7 +114,10 @@ function EditProduct() {
       description: product.description || "",
       price: product.price ?? "",
       oldPrice: product.oldPrice ?? "",
-      stock: product.stock ?? "",
+
+      // Variant products do not use product-level stock
+      stock: productType === "default" ? getStockInputValue(product.stock) : "",
+
       sku: product.sku || "",
       badge: product.badge || "",
       status: product.status || "Active",
@@ -110,7 +137,7 @@ function EditProduct() {
                 ...variant,
                 name: variant.name || "",
                 price: variant.price ?? "",
-                stock: variant.stock ?? "",
+                stock: getStockInputValue(variant.stock),
                 sku: variant.sku || "",
               }))
             : [{ ...initialVariant }]
@@ -120,6 +147,7 @@ function EditProduct() {
     setIsLoaded(true);
   }, [product]);
 
+  // General input change
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -131,12 +159,18 @@ function EditProduct() {
 
   // Switch product type
   const handleProductTypeChange = (type) => {
+    if (type !== "default" && type !== "variant") return;
+
     setForm((prev) => ({
       ...prev,
       productType: type,
+
+      // Variant products use independent package stock
+      stock: type === "variant" ? "" : prev.stock,
+
       variants:
         type === "variant"
-          ? prev.variants.length
+          ? prev.variants.length > 0
             ? prev.variants
             : [{ ...initialVariant }]
           : [],
@@ -148,7 +182,12 @@ function EditProduct() {
     setForm((prev) => ({
       ...prev,
       variants: prev.variants.map((variant, i) =>
-        i === index ? { ...variant, [field]: value } : variant,
+        i === index
+          ? {
+              ...variant,
+              [field]: value,
+            }
+          : variant,
       ),
     }));
   };
@@ -175,13 +214,20 @@ function EditProduct() {
 
     if (isSaving) return;
 
-    if (!form.name.trim() || !form.category.trim() || form.price === "") {
+    // Basic validation
+    if (
+      !form.name.trim() ||
+      !form.category.trim() ||
+      String(form.price).trim() === ""
+    ) {
       toast.error("Please fill in Product Name, Category and Price");
       return;
     }
 
     const productPrice = Number(form.price);
-    const oldPrice = form.oldPrice === "" ? null : Number(form.oldPrice);
+
+    const oldPrice =
+      String(form.oldPrice).trim() === "" ? null : Number(form.oldPrice);
 
     if (!Number.isFinite(productPrice) || productPrice < 0) {
       toast.error("Please enter a valid Product Price");
@@ -194,12 +240,10 @@ function EditProduct() {
     }
 
     // Validate default product stock
-    const productStock = form.stock.trim() === "" ? null : Number(form.stock);
+    const productStock =
+      form.productType === "default" ? parseStock(form.stock) : null;
 
-    if (
-      productStock !== null &&
-      (!Number.isInteger(productStock) || productStock < 0)
-    ) {
+    if (form.productType === "default" && productStock === undefined) {
       toast.error("Product Stock must be a non-negative whole number");
       return;
     }
@@ -216,29 +260,25 @@ function EditProduct() {
       for (let index = 0; index < form.variants.length; index += 1) {
         const variant = form.variants[index];
 
-        const hasName = variant.name.trim() !== "";
-        const hasPrice = variant.price !== "";
+        const variantName = String(variant.name || "").trim();
+        const variantPriceValue = String(variant.price ?? "").trim();
 
-        if (!hasName || !hasPrice) {
+        if (!variantName || variantPriceValue === "") {
           toast.error(
             `Package ${index + 1}: Package Name and Price are required`,
           );
           return;
         }
 
-        const variantPrice = Number(variant.price);
-        const variantStock =
-          String(variant.stock).trim() === "" ? null : Number(variant.stock);
+        const variantPrice = Number(variantPriceValue);
+        const variantStock = parseStock(variant.stock);
 
         if (!Number.isFinite(variantPrice) || variantPrice < 0) {
           toast.error(`Package ${index + 1}: Invalid price`);
           return;
         }
 
-        if (
-          variantStock !== null &&
-          (!Number.isInteger(variantStock) || variantStock < 0)
-        ) {
+        if (variantStock === undefined) {
           toast.error(
             `Package ${index + 1}: Stock must be a non-negative whole number`,
           );
@@ -247,47 +287,52 @@ function EditProduct() {
 
         validVariants.push({
           ...variant,
-          name: variant.name.trim(),
+          name: variantName,
           price: variantPrice,
-          ...(variantStock !== null
-            ? { stock: variantStock }
-            : { stock: undefined }),
-          sku: variant.sku.trim(),
+
+          // null means unlimited, 0 means out of stock
+          stock: variantStock,
+
+          sku: String(variant.sku || "").trim(),
         });
       }
     }
 
     const name = form.name.trim();
+
     const slug = createSlug(name) || product.slug || String(product.id);
 
+    // Prepare updated product data
     const updatedData = {
       ...form,
+
       name,
       category: form.category.trim(),
       brand: form.brand.trim(),
       image: form.image.trim(),
       description: form.description.trim(),
+
       slug,
       price: productPrice,
       oldPrice,
 
-      ...(form.productType === "default"
-        ? {
-            ...(productStock !== null
-              ? { stock: productStock }
-              : { stock: undefined }),
-            sku: form.sku.trim(),
-          }
-        : {}),
+      // Default product has its own stock.
+      // Variant product always has null product-level stock.
+      stock: form.productType === "default" ? productStock : null,
 
+      // SKU is stored at product level only for default products
+      sku: form.productType === "default" ? form.sku.trim() : "",
+
+      // Each package maintains its own stock
       variants: form.productType === "variant" ? validVariants : [],
 
       productType: form.productType,
+
       path: product.path || `/category/${slug}`,
+
       status: form.status,
       deliveryType: form.deliveryType,
 
-      // Preserve homepage slider setting
       showOnSlider: Boolean(form.showOnSlider),
     };
 
@@ -297,10 +342,13 @@ function EditProduct() {
       updateProduct(product.id, updatedData);
 
       toast.success("Product updated successfully!");
+
       navigate("/admin/products");
     } catch (error) {
       console.error("Product update error:", error);
+
       toast.error("Failed to update product");
+
       setIsSaving(false);
     }
   };
@@ -310,6 +358,7 @@ function EditProduct() {
 
   const labelClass = "text-sm font-medium text-[#AAA3C1]";
 
+  // Product not found
   if (!product) {
     return (
       <div className="rounded-2xl border border-white/10 bg-[#211B3B] p-10 text-center">
@@ -322,7 +371,7 @@ function EditProduct() {
         <button
           type="button"
           onClick={() => navigate("/admin/products")}
-          className="mt-5 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold"
+          className="mt-5 rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold transition hover:bg-green-500"
         >
           Back to Products
         </button>
@@ -330,6 +379,7 @@ function EditProduct() {
     );
   }
 
+  // Loading state
   if (!isLoaded) {
     return (
       <div className="p-10 text-center text-[#AAA3C1]">
@@ -485,6 +535,7 @@ function EditProduct() {
           </p>
 
           <div className="grid gap-4 sm:grid-cols-2">
+            {/* Default Product */}
             <button
               type="button"
               onClick={() => handleProductTypeChange("default")}
@@ -514,6 +565,7 @@ function EditProduct() {
               </p>
             </button>
 
+            {/* Variant Product */}
             <button
               type="button"
               onClick={() => handleProductTypeChange("variant")}
@@ -589,6 +641,7 @@ function EditProduct() {
             </label>
           </div>
 
+          {/* Default Product Stock */}
           {form.productType === "default" && (
             <div className="mt-5 grid gap-5 sm:grid-cols-2">
               <label className={labelClass}>
@@ -621,6 +674,7 @@ function EditProduct() {
             </div>
           )}
 
+          {/* Product Badge */}
           <label className={`${labelClass} mt-5 block`}>
             Product Badge
             <select
@@ -663,7 +717,7 @@ function EditProduct() {
             <div className="space-y-4">
               {form.variants.map((variant, index) => (
                 <div
-                  key={index}
+                  key={variant.id || index}
                   className="rounded-xl border border-white/10 bg-[#171326] p-4"
                 >
                   <div className="mb-4 flex items-center justify-between">
@@ -682,6 +736,7 @@ function EditProduct() {
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {/* Package Name */}
                     <label className={labelClass}>
                       Package Name *
                       <input
@@ -691,9 +746,11 @@ function EditProduct() {
                         }
                         placeholder="1 Month"
                         className={inputClass}
+                        required
                       />
                     </label>
 
+                    {/* Package Price */}
                     <label className={labelClass}>
                       Price (৳) *
                       <input
@@ -710,9 +767,11 @@ function EditProduct() {
                         }
                         placeholder="350"
                         className={inputClass}
+                        required
                       />
                     </label>
 
+                    {/* Package Stock */}
                     <label className={labelClass}>
                       Stock
                       <input
@@ -735,6 +794,7 @@ function EditProduct() {
                       </span>
                     </label>
 
+                    {/* Package SKU */}
                     <label className={labelClass}>
                       SKU
                       <input
